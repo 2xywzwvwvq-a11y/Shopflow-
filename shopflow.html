@@ -121,15 +121,6 @@ try {
   .section.active { display:block; max-width: var(--page-w); margin: 0 auto; }
   @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
 
-  .job-group { margin-bottom: 26px; }
-  .group-title {
-    font-size:12px; font-weight:600; margin: 0 0 8px;
-    display:flex; align-items:center; gap:8px; color: var(--text-dim);
-  }
-  .group-title .dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; background: var(--text-dim); }
-  .group-title .n { font-weight:500; }
-  .dot-onsite { background: var(--success); }
-
   .card {
     background: var(--surface); border:1px solid var(--border);
     border-radius: var(--radius); padding: 18px 16px; margin-bottom: 10px;
@@ -192,9 +183,6 @@ try {
   }
   .job-report .card-when { margin-top:0; }
   .job-report .card-job { margin-top:12px; }
-  .job-report-actions { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
-  .job-report-actions .btn-row { display:flex; gap:8px; flex-wrap:wrap; }
-  .job-report-actions .btn-row .btn { flex:1 1 40%; }
 
   .btn {
     flex:1; min-height:46px; padding:12px 14px; border-radius:10px; border:none;
@@ -291,6 +279,33 @@ try {
     outline:none;
   }
   .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--accent); }
+  .address-suggestions {
+    margin-top: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .address-suggestions[hidden] { display: none; }
+  .address-suggestion {
+    display: block;
+    width: 100%;
+    text-align: left;
+    color: var(--text);
+    background: transparent;
+    border: none;
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    font-size: 15px;
+    line-height: 1.35;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .address-suggestion:first-child { border-top: none; }
+  .address-suggestion:hover, .address-suggestion:focus, .address-suggestion.active {
+    background: var(--surface-2);
+  }
   .form-select {
     appearance: none;
     -webkit-appearance: none;
@@ -436,7 +451,7 @@ try {
 <nav class="tabbar" aria-label="Main">
   <button type="button" class="tabbar-btn active" data-tab="jobs" onclick="switchTab('jobs')">Jobs</button>
   <button type="button" class="tabbar-btn" data-tab="tools" onclick="switchTab('tools')">Tools</button>
-  <button type="button" class="tabbar-btn" data-tab="archive" onclick="switchTab('archive')">Done</button>
+  <button type="button" class="tabbar-btn" data-tab="archive" onclick="switchTab('archive')">History</button>
 </nav>
 
 <div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
@@ -463,7 +478,8 @@ try {
       </div>
       <div class="form-group">
         <label class="form-label" for="jobAddress">Address</label>
-        <input type="text" class="form-input" id="jobAddress" placeholder="123 Main St" autocomplete="street-address">
+        <input type="text" class="form-input" id="jobAddress" placeholder="123 Main St" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="addressSuggestions">
+        <div id="addressSuggestions" class="address-suggestions" role="listbox" hidden></div>
       </div>
       <div class="form-group">
         <label class="form-label" for="jobWhen">When</label>
@@ -480,13 +496,9 @@ try {
         <label class="form-label" for="jobPrice">Price</label>
         <select class="form-select" id="jobPrice"></select>
       </div>
-      <button type="button" class="more-toggle" id="moreToggle" onclick="toggleFormMore()">More — urgent, tools, notes</button>
+      <button type="button" class="more-toggle" id="moreToggle" onclick="toggleFormMore()">More — urgent, notes</button>
       <div class="form-more" id="formMore">
         <label class="check-row"><input type="checkbox" id="jobUrgent"> Mark urgent</label>
-        <div class="form-group">
-          <label class="form-label" for="jobTools">Tools / parts</label>
-          <input type="text" class="form-input" id="jobTools" placeholder="Torque wrench, pads, scanner...">
-        </div>
         <div class="form-group">
           <label class="form-label" for="jobNotes">Notes</label>
           <textarea class="form-textarea" id="jobNotes" placeholder="Park in driveway, dog in yard..."></textarea>
@@ -612,12 +624,6 @@ const TRUCK_TOOLS = [
   }
 ];
 
-const STATUS_LABELS = {
-  queued: 'Queued',
-  onsite: 'On site',
-  waiting: 'Waiting parts'
-};
-
 let data = {
   version: 14,
   jobs: [],
@@ -666,6 +672,8 @@ function init() {
   document.getElementById('jobsList').addEventListener('click', onJobsClick);
   document.getElementById('archiveList').addEventListener('click', onArchiveClick);
   document.getElementById('jobReport').addEventListener('click', onReportClick);
+  try { localStorage.removeItem('shopflow_maps_key'); } catch (e) {}
+  bindAddressSuggestions();
   watchAuth();
 }
 
@@ -1401,13 +1409,153 @@ function formatWhen(when) {
 }
 
 function isOverdue(job) {
-  if (!job.when || job.status === 'onsite') return false;
+  if (!job.when) return false;
   const d = new Date(job.when);
   return !Number.isNaN(d.getTime()) && d.getTime() < Date.now() - 45 * 60 * 1000;
 }
 
 function mapsUrl(address) {
   return 'https://maps.apple.com/?q=' + encodeURIComponent(address);
+}
+
+let addressTimer = null;
+let addressFetch = null;
+let addressSuggestIndex = -1;
+
+function hideAddressSuggestions() {
+  const list = document.getElementById('addressSuggestions');
+  const input = document.getElementById('jobAddress');
+  addressSuggestIndex = -1;
+  if (list) {
+    list.hidden = true;
+    list.innerHTML = '';
+  }
+  if (input) input.setAttribute('aria-expanded', 'false');
+}
+
+function cancelAddressSearch() {
+  if (addressFetch) addressFetch.abort();
+  addressFetch = null;
+  clearTimeout(addressTimer);
+  hideAddressSuggestions();
+}
+
+function formatPhotonAddress(p) {
+  const line = [p.housenumber, p.street].filter(Boolean).join(' ');
+  const place = p.city || p.town || p.village || p.locality || p.district || p.county || '';
+  const region = [p.state, p.postcode].filter(Boolean).join(' ');
+  return [line, place, region].filter(Boolean).join(', ');
+}
+
+function paintAddressSuggestions(items) {
+  const list = document.getElementById('addressSuggestions');
+  const input = document.getElementById('jobAddress');
+  if (!list || !input) return;
+  list.innerHTML = '';
+  addressSuggestIndex = -1;
+  if (!items.length) {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    return;
+  }
+  items.forEach(label => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'address-suggestion';
+    btn.setAttribute('role', 'option');
+    btn.textContent = label;
+    btn.addEventListener('click', () => pickAddressSuggestion(label));
+    list.appendChild(btn);
+  });
+  list.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+}
+
+function pickAddressSuggestion(label) {
+  const input = document.getElementById('jobAddress');
+  if (input) input.value = label;
+  hideAddressSuggestions();
+}
+
+async function searchAddresses(query) {
+  if (addressFetch) addressFetch.abort();
+  const ctrl = new AbortController();
+  addressFetch = ctrl;
+  const q = /\b(usa|u\.s\.a\.|united states)\b/i.test(query) ? query : query + ', USA';
+  const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=8&lang=en';
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error('address search failed');
+    const body = await res.json();
+    if (addressFetch !== ctrl) return;
+    const input = document.getElementById('jobAddress');
+    const modalOpen = document.getElementById('modalOverlay').classList.contains('active');
+    if (!modalOpen || !input || input.value.trim() !== query) return;
+    const seen = new Set();
+    const items = [];
+    for (const feature of body.features || []) {
+      const p = feature.properties || {};
+      if (p.countrycode !== 'US' || !p.housenumber || !p.street) continue;
+      const label = formatPhotonAddress(p);
+      if (!label || seen.has(label)) continue;
+      seen.add(label);
+      items.push(label);
+      if (items.length === 5) break;
+    }
+    paintAddressSuggestions(items);
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    if (addressFetch === ctrl) hideAddressSuggestions();
+  }
+}
+
+function onAddressInput() {
+  const input = document.getElementById('jobAddress');
+  const query = input.value.trim();
+  clearTimeout(addressTimer);
+  if (query.length < 3) {
+    cancelAddressSearch();
+    return;
+  }
+  addressTimer = setTimeout(() => searchAddresses(query), 350);
+}
+
+function moveAddressHighlight(delta) {
+  const list = document.getElementById('addressSuggestions');
+  if (!list || list.hidden) return;
+  const buttons = [...list.querySelectorAll('.address-suggestion')];
+  if (!buttons.length) return;
+  addressSuggestIndex = (addressSuggestIndex + delta + buttons.length) % buttons.length;
+  buttons.forEach((btn, i) => btn.classList.toggle('active', i === addressSuggestIndex));
+}
+
+function bindAddressSuggestions() {
+  const input = document.getElementById('jobAddress');
+  const list = document.getElementById('addressSuggestions');
+  if (!input || !list || input.dataset.bound) return;
+  input.dataset.bound = '1';
+  input.addEventListener('input', onAddressInput);
+  input.addEventListener('keydown', e => {
+    if (list.hidden) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      moveAddressHighlight(1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      moveAddressHighlight(-1);
+    } else if (e.key === 'Enter') {
+      const buttons = list.querySelectorAll('.address-suggestion');
+      const btn = buttons[addressSuggestIndex >= 0 ? addressSuggestIndex : 0];
+      if (!btn) return;
+      e.preventDefault();
+      pickAddressSuggestion(btn.textContent);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      hideAddressSuggestions();
+    }
+  });
+  input.addEventListener('blur', () => setTimeout(cancelAddressSearch, 200));
+  list.addEventListener('pointerdown', e => e.preventDefault());
 }
 
 function phoneDigits(phone) {
@@ -1452,19 +1600,7 @@ function renderJobs() {
     return;
   }
 
-  const groups = [
-    { key: 'onsite', title: 'On site', jobs: sortJobs(data.jobs.filter(j => j.status === 'onsite')) },
-    { key: 'waiting', title: 'Waiting parts', jobs: sortJobs(data.jobs.filter(j => j.status === 'waiting')) },
-    { key: 'queued', title: 'Up next', jobs: sortJobs(data.jobs.filter(j => j.status === 'queued')) }
-  ];
-
-  list.innerHTML = groups.map(g => {
-    if (!g.jobs.length) return '';
-    return `<div class="job-group">
-      <div class="group-title"><span class="dot dot-${g.key}"></span>${g.title} <span class="n">${g.jobs.length}</span></div>
-      ${g.jobs.map(jobCardHtml).join('')}
-    </div>`;
-  }).join('');
+  list.innerHTML = sortJobs(data.jobs).map(jobCardHtml).join('');
 }
 
 function jobIdentity(job) {
@@ -1526,27 +1662,11 @@ function jobReportHtml(job, fromArchive) {
     ? `<a href="${mapsUrl(job.address)}" target="_blank" rel="noopener">Maps</a>`
     : '';
 
-  let primary = '';
-  let extra = '';
-  if (fromArchive) {
-    extra = `<button class="btn btn-danger" type="button" data-act="delete">Delete</button>`;
-    primary = `<button class="btn btn-primary" type="button" data-act="restore">Restore</button>`;
-  } else {
-    if (job.status === 'queued') {
-      primary = `<button class="btn btn-primary" type="button" data-act="onsite">On site</button>`;
-    } else if (job.status === 'onsite') {
-      primary = `<button class="btn btn-primary" type="button" data-act="done">Done</button>`;
-    } else {
-      primary = `<button class="btn btn-primary" type="button" data-act="queued">Back on it</button>`;
-    }
-    const waitBtn = job.status !== 'waiting'
-      ? `<button class="btn btn-ghost" type="button" data-act="waiting">Waiting parts</button>`
-      : '';
-    const extraDone = job.status !== 'onsite'
-      ? `<button class="btn btn-ghost" type="button" data-act="done">Done</button>`
-      : '';
-    extra = `${waitBtn}${extraDone}<button class="btn btn-ghost" type="button" data-act="edit">Edit</button>`;
-  }
+  const actions = fromArchive
+    ? `<button class="btn btn-danger" type="button" data-act="delete">Delete</button>
+      <button class="btn btn-primary" type="button" data-act="restore">Restore</button>`
+    : `<button class="btn btn-ghost" type="button" data-act="edit">Edit</button>
+      <button class="btn btn-ghost" type="button" data-act="done">Complete</button>`;
 
   return `
     <div class="modal-title report-title" id="reportTitle">
@@ -1560,10 +1680,8 @@ function jobReportHtml(job, fromArchive) {
     ${job.notes ? `<div class="card-notes">${esc(job.notes)}</div>` : ''}
     ${tools.length ? `<div class="card-tools">${tools.map(t => `<span class="tool-tag">${esc(t)}</span>`).join('')}</div>` : ''}
     ${(call || text || maps) ? `<div class="card-links">${call}${text}${maps}</div>` : ''}
-    ${extra ? `<div class="job-report-actions"><div class="btn-row">${extra}</div></div>` : ''}
     <div class="modal-actions">
-      <button type="button" class="btn btn-ghost" data-act="close">Close</button>
-      ${primary}
+      ${actions}
     </div>`;
 }
 
@@ -1597,9 +1715,6 @@ function onReportClick(e) {
   const id = reportJobId;
   const act = actEl.dataset.act;
   if (act === 'close') closeJobReport();
-  else if (act === 'onsite') setJobStatus(id, 'onsite');
-  else if (act === 'waiting') setJobStatus(id, 'waiting');
-  else if (act === 'queued') setJobStatus(id, 'queued');
   else if (act === 'done') archiveJob(id);
   else if (act === 'edit') editJob(id);
   else if (act === 'restore') restoreJob(id);
@@ -1609,16 +1724,6 @@ function onReportClick(e) {
     const href = actEl.getAttribute('href');
     if (href) window.location.href = href;
   }
-}
-
-function setJobStatus(id, status) {
-  const job = data.jobs.find(j => j.id === id);
-  if (!job) return;
-  job.status = status;
-  saveData({ jobs: id });
-  renderJobs();
-  paintJobReport();
-  showToast((job.customer || 'Job') + ': ' + (STATUS_LABELS[status] || status));
 }
 
 function renderArchive() {
@@ -1743,7 +1848,7 @@ function toggleFormMore(force) {
   box.classList.toggle('open', open);
   const toggle = document.getElementById('moreToggle');
   toggle.classList.toggle('open', open);
-  toggle.textContent = open ? 'Less details' : 'More — urgent, tools, notes';
+  toggle.textContent = open ? 'Less details' : 'More — urgent, notes';
 }
 
 function openModal(editId = null) {
@@ -1752,6 +1857,7 @@ function openModal(editId = null) {
   document.getElementById('modalTitle').textContent = editId ? 'Edit Job' : 'New Job';
   document.getElementById('modalOverlay').classList.add('active');
   document.getElementById('jobForm').reset();
+  cancelAddressSearch();
   formWho = [];
   paintFormWho();
   toggleFormMore(false);
@@ -1766,19 +1872,19 @@ function openModal(editId = null) {
     document.getElementById('jobAddress').value = job.address || '';
     document.getElementById('jobWhen').value = job.when || '';
     document.getElementById('jobDesc').value = job.desc;
-    document.getElementById('jobTools').value = job.tools || '';
     document.getElementById('jobNotes').value = job.notes || '';
     paintPriceSelect(job.price);
     document.getElementById('jobUrgent').checked = job.priority === 'urgent';
     formWho = parseAssigned(job.assignedTo);
     paintFormWho();
-    if (job.tools || job.notes || job.priority === 'urgent') {
+    if (job.notes || job.priority === 'urgent') {
       toggleFormMore(true);
     }
   }
 }
 
 function closeModal() {
+  cancelAddressSearch();
   document.getElementById('modalOverlay').classList.remove('active');
   editingId = null;
 }
@@ -1803,7 +1909,7 @@ function saveJob(e) {
     priority,
     assignedTo: serializeAssigned(formWho),
     status,
-    tools: document.getElementById('jobTools').value.trim(),
+    tools: existing?.tools || '',
     notes: document.getElementById('jobNotes').value.trim(),
     price: document.getElementById('jobPrice').value,
     createdAt: existing?.createdAt || Date.now()
@@ -1830,16 +1936,24 @@ function editJob(id) {
 }
 
 function archiveJob(id) {
-  const idx = data.jobs.findIndex(j => j.id === id);
-  if (idx < 0) return;
-  const job = data.jobs[idx];
-  job.completedAt = Date.now();
-  data.archive.push(job);
-  data.jobs.splice(idx, 1);
-  closeJobReport();
-  saveData({ jobs: id, archive: id });
-  renderAll();
-  showToast('Job completed');
+  if (!data.jobs.some(j => j.id === id)) return;
+  askConfirm({
+    title: 'Complete this job?',
+    body: 'It moves to History.',
+    ok: 'Complete'
+  }).then(ok => {
+    if (!ok) return;
+    const idx = data.jobs.findIndex(j => j.id === id);
+    if (idx < 0) return;
+    const job = data.jobs[idx];
+    job.completedAt = Date.now();
+    data.archive.push(job);
+    data.jobs.splice(idx, 1);
+    closeJobReport();
+    saveData({ jobs: id, archive: id });
+    renderAll();
+    showToast('Job completed');
+  });
 }
 
 function restoreJob(id) {
@@ -1899,7 +2013,7 @@ function showToast(msg) {
 
 async function shareBoard() {
   closeHeaderMenu();
-  const active = data.jobs;
+  const active = sortJobs(data.jobs);
   const summary = [
     `ShopFlow — ${new Date().toLocaleDateString()}`,
     `Antonio & Anthony`,
@@ -1907,17 +2021,7 @@ async function shareBoard() {
     `Active jobs: ${active.length}`,
     `Completed: ${data.archive.length}`,
     ``,
-    `--- URGENT ---`,
-    ...active.filter(j => j.priority === 'urgent').map(formatShareJob),
-    ``,
-    `--- ON SITE ---`,
-    ...active.filter(j => j.status === 'onsite').map(formatShareJob),
-    ``,
-    `--- WAITING PARTS ---`,
-    ...active.filter(j => j.status === 'waiting').map(formatShareJob),
-    ``,
-    `--- UP NEXT ---`,
-    ...active.filter(j => j.status === 'queued').map(formatShareJob)
+    ...active.map(formatShareJob)
   ].join('\n');
 
   if (navigator.share) {
@@ -1933,6 +2037,7 @@ async function shareBoard() {
 function formatShareJob(j) {
   const who = whoLabel(j.assignedTo);
   const bits = [
+    j.priority === 'urgent' ? 'Urgent' : '',
     j.customer,
     j.desc,
     j.vehicle,
