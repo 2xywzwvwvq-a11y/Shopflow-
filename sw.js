@@ -2,8 +2,8 @@
 // revalidate, so a deploy lands one app-open later. Bump only when a change
 // must appear on the next open: activate() then drops the old copies instead
 // of serving them once more.
-const SHELL_CACHE = 'shopflow-shell-v5';
-const RUNTIME_CACHE = 'shopflow-runtime-v5';
+const SHELL_CACHE = 'shopflow-shell-v6';
+const RUNTIME_CACHE = 'shopflow-runtime-v6';
 const KEEP = [SHELL_CACHE, RUNTIME_CACHE];
 
 const SHELL = [
@@ -75,6 +75,13 @@ async function cacheFirst(event, cacheName) {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+
+  // Settings → Check for update navigates with ?u=<timestamp>. Go straight to
+  // the network so that reload can't be answered from the old shell.
+  if (url.searchParams.has('u')) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
 
   if (url.origin === self.location.origin) {
     // Serve instantly from cache, refresh in the background, so a deploy

@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
+<meta name="shopflow-build" content="2026-12-05.3">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -411,6 +412,10 @@ try {
     font-size:12px; font-weight:600; color: var(--cash);
     flex-shrink:0;
   }
+  .build-stamp {
+    font-size:13px; font-weight:600; color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+  }
 
   .sync-pill {
     font-size:12px; font-weight:500;
@@ -584,6 +589,12 @@ try {
         <button type="button" class="btn btn-danger btn-sm" style="width:100%" onclick="signOutShop()">Sign out</button>
       </div>
     </div>
+    <div class="settings-row" style="border-top:1px solid var(--border)">
+      <span class="settings-label">Update</span>
+      <span class="build-stamp" id="buildStamp">—</span>
+    </div>
+    <p class="sync-status-line" id="updateHint">Checks for a newer version.</p>
+    <button type="button" class="btn btn-ghost" style="width:100%" id="forceUpdateBtn" onclick="forceUpdate()">Check for update</button>
     <div class="modal-actions">
       <button type="button" class="btn btn-ghost" onclick="closeSettings()">Done</button>
     </div>
@@ -676,6 +687,8 @@ function init() {
   renderAll();
   loadDirty();
   updateSyncUi();
+  paintBuildStamp();
+  checkBuildStamp();
   document.addEventListener('click', () => closeHeaderMenu());
   document.getElementById('jobsList').addEventListener('click', onJobsClick);
   document.getElementById('archiveList').addEventListener('click', onArchiveClick);
@@ -1400,6 +1413,9 @@ function openSettings() {
   closeHeaderMenu();
   applyTheme(data.theme);
   updateSyncUi();
+  paintBuildStamp();
+  const btn = document.getElementById('forceUpdateBtn');
+  if (btn) btn.disabled = false;
   document.getElementById('settingsOverlay').classList.add('active');
 }
 
@@ -2282,10 +2298,89 @@ if ('serviceWorker' in navigator) {
     window.location.reload();
   });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js')
+    // updateViaCache:'none' keeps the browser from serving a 10-minute-old
+    // copy of sw.js from its own HTTP cache, so a deploy is noticed sooner.
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
       .then(reg => reg.update().catch(() => {}))
       .catch(() => {});
   });
+}
+
+// Newest deployed copy this page knows about. Shown in Settings so "am I on the
+// old one?" is answerable without guessing.
+let latestBuild = null;
+
+function currentBuildStamp() {
+  const meta = document.querySelector('meta[name="shopflow-build"]');
+  return (meta && meta.getAttribute('content')) || 'unknown';
+}
+
+function paintBuildStamp() {
+  const el = document.getElementById('buildStamp');
+  if (!el) return;
+  const mine = currentBuildStamp();
+  el.textContent = latestBuild && latestBuild !== mine ? mine + ' (newer ready)' : mine;
+}
+
+// Compares this page's build stamp to the deployed one in the background, so
+// Settings can say a newer version exists before the user taps anything.
+// The ?u= bypass is required: without it the service worker answers with the
+// cached shell and the deployed stamp can never be seen.
+async function checkBuildStamp() {
+  try {
+    const res = await fetch('shopflow.html?u=' + Date.now(), { cache: 'no-store' });
+    const html = await res.text();
+    const m = html.match(/name="shopflow-build"\s+content="([^"]+)"/);
+    if (!m) return;
+    latestBuild = m[1];
+    paintBuildStamp();
+    if (latestBuild !== currentBuildStamp()) {
+      setUpdateHint('A newer version is ready.');
+    }
+  } catch (e) {}
+}
+
+function setUpdateHint(msg, cls) {
+  const el = document.getElementById('updateHint');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'sync-status-line' + (cls ? ' ' + cls : '');
+}
+
+// Clears the shell caches and pulls a fresh copy of the page, so a deploy
+// lands now instead of waiting out GitHub Pages' 10-minute HTTP cache.
+// localStorage is never touched: the job data lives there, not in the caches.
+async function forceUpdate() {
+  const btn = document.getElementById('forceUpdateBtn');
+  if (btn) btn.disabled = true;
+  setUpdateHint('Checking…');
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister()));
+    }
+    if (window.caches) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    // Fetch the page straight past any HTTP cache and compare build stamps.
+    const res = await fetch('shopflow.html?u=' + Date.now(), { cache: 'reload' });
+    const html = await res.text();
+    const m = html.match(/name="shopflow-build"\s+content="([^"]+)"/);
+    const remote = m ? m[1] : null;
+    const mine = currentBuildStamp();
+    if (remote && remote === mine) {
+      setUpdateHint('Already on the newest version.', 'live');
+      if (btn) btn.disabled = false;
+      return;
+    }
+    setUpdateHint('Updating…');
+    // A query string sidesteps the HTTP cache for this one navigation.
+    window.location.replace(window.location.pathname + '?u=' + Date.now());
+  } catch (err) {
+    setUpdateHint('Could not check: ' + (err.message || err), 'err');
+    if (btn) btn.disabled = false;
+  }
 }
 
 // True while the New/Edit Job sheet is open with something typed into it.
