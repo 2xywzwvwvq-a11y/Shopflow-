@@ -52,6 +52,8 @@ add the row here so the numbering stays honest.
 | v1.6 | Board grouped by day with no per-day counts |
 | v1.7 | Paid tracking, weekly totals, week arrows in History, Check for update |
 | v1.8 | Version number in Settings instead of a date stamp |
+| v1.9 | History jobs can be edited; Delete moved behind Select job |
+| v2.0 | A week's money follows the week the job was finished, not the day it was paid |
 
 `<meta name="shopflow-build">` stays as a date stamp. It decides whether a newer
 deploy exists; the `shopflow-version` number is what people read.

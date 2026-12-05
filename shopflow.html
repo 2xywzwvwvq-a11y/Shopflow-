@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
-<meta name="shopflow-build" content="2026-12-05.4">
-<meta name="shopflow-version" content="v1.8">
+<meta name="shopflow-build" content="2026-12-05.6">
+<meta name="shopflow-version" content="v2.0">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -119,7 +119,10 @@ try {
     padding: 14px 16px; cursor:pointer; min-height:44px;
   }
   .header-menu button + button { border-top: 1px solid var(--border); }
+  .header-menu button[hidden] + button { border-top: none; }
   .header-menu button:active { background: var(--surface-2); }
+  .header-menu button.menu-danger { color: var(--urgent); }
+  .header-menu button.menu-danger:disabled { opacity: 0.4; }
   .section { display:none; padding: 16px; animation: fadeIn 0.18s ease; }
   .section.active { display:block; max-width: var(--page-w); margin: 0 auto; }
   @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
@@ -472,12 +475,12 @@ try {
       <button class="text-btn" id="newJobBtn" type="button" onclick="openModal()">+ Job</button>
       <button class="text-btn text-btn-ghost" id="selectCancelBtn" type="button" hidden onclick="exitSelectJobs()">Cancel</button>
       <button class="text-btn" id="selectRestoreBtn" type="button" hidden disabled onclick="restoreSelectedJobs()">Restore</button>
-      <button class="text-btn text-btn-danger" id="selectDeleteBtn" type="button" hidden disabled onclick="deleteSelectedJobs()">Delete</button>
       <button class="icon-btn" id="moreBtn" type="button" onclick="toggleHeaderMenu(event)" title="More" aria-label="More">⋯</button>
       <div class="header-menu" id="headerMenu">
-        <button type="button" onclick="startSelectJobs()">Select job</button>
-        <button type="button" onclick="openSettings()">Settings</button>
-        <button type="button" onclick="shareBoard()">Share today's board</button>
+        <button type="button" id="menuSelectBtn" onclick="startSelectJobs()">Select job</button>
+        <button type="button" id="menuSettingsBtn" onclick="openSettings()">Settings</button>
+        <button type="button" id="menuShareBtn" onclick="shareBoard()">Share today's board</button>
+        <button type="button" class="menu-danger" id="menuDeleteBtn" hidden disabled onclick="deleteSelectedJobs()">Delete</button>
       </div>
     </div>
   </div>
@@ -489,7 +492,7 @@ try {
 
 <div class="section" id="archiveSection">
   <div id="archiveList"></div>
-  <div class="hint">Completed jobs stay on the shared board until you delete them.</div>
+  <div class="hint">Tap a job to open it and edit. To delete a job, use ⋯ then Select job.</div>
 </div>
 
 <nav class="tabbar" aria-label="Main">
@@ -653,6 +656,7 @@ let data = {
 };
 
 let editingId = null;
+let editingFromArchive = false;
 let formWho = [];
 let reportJobId = null;
 let reportFromArchive = false;
@@ -1291,22 +1295,30 @@ function updateSelectChrome() {
   const on = selectingJobs;
   document.body.classList.toggle('selecting-jobs', on);
   const newJobBtn = document.getElementById('newJobBtn');
-  const moreBtn = document.getElementById('moreBtn');
   const cancelBtn = document.getElementById('selectCancelBtn');
   const restoreBtn = document.getElementById('selectRestoreBtn');
-  const deleteBtn = document.getElementById('selectDeleteBtn');
+  const menuSelectBtn = document.getElementById('menuSelectBtn');
+  const menuSettingsBtn = document.getElementById('menuSettingsBtn');
+  const menuShareBtn = document.getElementById('menuShareBtn');
+  const menuDeleteBtn = document.getElementById('menuDeleteBtn');
   const nonePicked = selectedJobIds.size === 0;
   if (newJobBtn) newJobBtn.hidden = on || currentTab !== 'jobs';
-  if (moreBtn) moreBtn.hidden = on;
+  // The dots stay put while selecting so Delete has somewhere to live.
   if (cancelBtn) cancelBtn.hidden = !on;
   if (restoreBtn) {
     restoreBtn.hidden = !on || currentTab !== 'archive';
     restoreBtn.disabled = nonePicked;
   }
-  if (deleteBtn) {
-    deleteBtn.hidden = !on;
-    deleteBtn.disabled = nonePicked;
+  // Select mode swaps the menu down to just Delete, so removing a job is a
+  // deliberate second step instead of a button sitting next to Restore.
+  if (menuSelectBtn) menuSelectBtn.hidden = on;
+  if (menuSettingsBtn) menuSettingsBtn.hidden = on;
+  if (menuShareBtn) menuShareBtn.hidden = on;
+  if (menuDeleteBtn) {
+    menuDeleteBtn.hidden = !on;
+    menuDeleteBtn.disabled = false;
   }
+  if (on) closeHeaderMenu();
 }
 
 function startSelectJobs() {
@@ -1349,7 +1361,10 @@ function toggleJobSelected(id) {
 
 function deleteSelectedJobs() {
   const ids = Array.from(selectedJobIds);
-  if (!ids.length) return;
+  if (!ids.length) {
+    showToast('Pick a job first');
+    return;
+  }
   const fromArchive = currentTab === 'archive';
   const n = ids.length;
   askConfirm({
@@ -1761,8 +1776,10 @@ function jobReportHtml(job, fromArchive) {
     ? `<a href="${mapsUrl(job.address)}" target="_blank" rel="noopener">Maps</a>`
     : '';
 
+  // History jobs get Edit too: a price or note often changes after the job is
+  // done. Deleting is deliberately not here — it lives behind Select job.
   const actions = fromArchive
-    ? `<button class="btn btn-danger" type="button" data-act="delete">Delete</button>
+    ? `<button class="btn btn-ghost" type="button" data-act="edit">Edit</button>
       <button class="btn btn-primary" type="button" data-act="restore">Restore</button>`
     : `<button class="btn btn-ghost" type="button" data-act="edit">Edit</button>
       <button class="btn btn-primary" type="button" data-act="done">Complete</button>`;
@@ -1851,9 +1868,8 @@ function onReportClick(e) {
   const act = actEl.dataset.act;
   if (act === 'close') closeJobReport();
   else if (act === 'done') archiveJob(id);
-  else if (act === 'edit') editJob(id);
+  else if (act === 'edit') editJob(id, reportFromArchive);
   else if (act === 'restore') restoreJob(id);
-  else if (act === 'delete') deleteJob(id, true);
   else if (act === 'toggle-paid') toggleJobPaid(id);
   else if (act === 'imessage') {
     e.preventDefault();
@@ -1862,15 +1878,11 @@ function onReportClick(e) {
   }
 }
 
-// Money totals count by paidAt, so a job finished Friday and collected Tuesday
-// shows in the week it was actually paid. Unpriced jobs are counted out loud
-// rather than quietly adding zero. Every paid job keeps its paidAt, so past
-// weeks can be rebuilt exactly rather than stored as running totals.
+// A week's money is the work finished that week, so a job completed Friday and
+// collected the following Tuesday still belongs to Friday's week. Unpriced jobs
+// are counted out loud rather than quietly adding zero. Totals are rebuilt from
+// the jobs each time rather than stored, so they can never drift.
 let summaryWeekOffset = 0;
-
-function allJobs() {
-  return data.jobs.concat(data.archive);
-}
 
 // Shifts by whole calendar weeks so a DST change can't slide the boundary.
 function weekStartFor(offset) {
@@ -1881,12 +1893,12 @@ function weekStartFor(offset) {
 }
 
 // The oldest week with anything in it, so "previous" stops where the data does.
+// Matches the week summary, which files everything by when the job finished.
 function earliestWeekStart() {
   let min = Infinity;
-  allJobs().forEach(j => {
-    const t = j.paidAt || j.completedAt;
-    if (!t) return;
-    const ws = startOfWeek(t);
+  data.archive.forEach(j => {
+    if (!j.completedAt) return;
+    const ws = startOfWeek(j.completedAt);
     if (ws < min) min = ws;
   });
   return min === Infinity ? startOfWeek(Date.now()) : min;
@@ -1909,27 +1921,36 @@ function weekSummaryHtml() {
   const canGoBack = weekStart > earliestWeekStart();
   const canGoForward = summaryWeekOffset < 0;
 
+  // A week's money follows the week the work was finished, not the day the
+  // customer handed it over. Paying a Friday job on Tuesday used to move the
+  // money to an empty week and leave the job sitting in a week reading $0;
+  // now the card, the total, and what's owed all describe the same jobs.
+  // paidAt is still stored and still shown on the job, it just doesn't decide
+  // which week the money belongs to.
+  const finished = data.archive.filter(j =>
+    j.completedAt && startOfWeek(j.completedAt) === weekStart);
+
   let collected = 0;
   let paidJobs = 0;
   let unpriced = 0;
-  allJobs().forEach(job => {
-    if (!job.paid || !job.paidAt) return;
-    // startOfWeek() folds a Saturday or Sunday payment into the Mon–Fri week
-    // that just ended, so weekend money sits in a week you can still browse to.
-    if (startOfWeek(job.paidAt) !== weekStart) return;
+  finished.forEach(job => {
+    if (!job.paid) return;
     paidJobs++;
     if (job.price == null) unpriced++;
     else collected += job.price;
   });
 
-  // Owed belongs to the week the job was finished, so browsing back shows what
-  // was still outstanding then. Work still on the board isn't due yet.
-  const outstanding = data.archive.filter(j =>
-    !j.paid && j.price != null && j.completedAt &&
-    startOfWeek(j.completedAt) === weekStart);
+  // Work still on the board isn't due yet, so owed counts finished jobs only.
+  const outstanding = finished.filter(j => !j.paid && j.price != null);
   const owed = outstanding.reduce((sum, j) => sum + j.price, 0);
 
-  const parts = [`${paidJobs} job${paidJobs === 1 ? '' : 's'} paid`, formatPrice(collected) || '$0'];
+  // Said as "2 of 3 paid" so the number never claims a payment landed that
+  // week — the owed line below finishes the sentence.
+  const total = finished.length;
+  const parts = [
+    total ? paidJobs + ' of ' + total + ' paid' : 'No jobs finished',
+    formatPrice(collected) || '$0'
+  ];
   if (unpriced) parts.push(unpriced + ' unpriced');
   const owedLine = owed > 0
     ? `<div class="week-owed">${esc(formatPrice(owed))} still owed on ${outstanding.length} job${outstanding.length === 1 ? '' : 's'}</div>`
@@ -1967,16 +1988,17 @@ function renderArchive() {
   const list = document.getElementById('archiveList');
   const weekStart = weekStartFor(summaryWeekOffset);
   // The list follows the selected week so the number above it and the jobs
-  // below it describe the same span of time. History groups by the day a job
-  // was finished; the summary totals by the day money came in, so a job paid
-  // in a later week can differ between the two.
+  // below it describe the same span of time. Both now key off completedAt:
+  // a week's money belongs to the week the work was finished, even when the
+  // customer paid days later.
   const visible = data.archive.filter(j => {
     if (!j.completedAt) return summaryWeekOffset === 0;
     return startOfWeek(j.completedAt) === weekStart;
   });
 
   if (!data.archive.length) {
-    // Still show the summary: a job can be paid while it's still on the board.
+    // Still show the summary in case a job was finished before this app stored
+    // a completion date.
     list.innerHTML = weekSummaryHtml() + `
       <div class="empty-state">
         <p>No completed jobs yet.</p>
@@ -2062,9 +2084,10 @@ function toggleFormMore(force) {
   toggle.textContent = open ? 'Less details' : 'More';
 }
 
-function openModal(editId = null) {
+function openModal(editId = null, fromArchive = false) {
   closeJobReport();
   editingId = editId;
+  editingFromArchive = !!editId && !!fromArchive;
   document.getElementById('modalTitle').textContent = editId ? 'Edit Job' : 'New Job';
   document.getElementById('modalOverlay').classList.add('active');
   document.getElementById('jobForm').reset();
@@ -2075,7 +2098,9 @@ function openModal(editId = null) {
   paintPriceSelect(null);
 
   if (editId) {
-    const job = data.jobs.find(j => j.id === editId);
+    // A History job edits in place; it must not jump back onto the board.
+    const list = editingFromArchive ? data.archive : data.jobs;
+    const job = list.find(j => j.id === editId);
     if (!job) return;
     document.getElementById('custName').value = job.customer;
     document.getElementById('custPhone').value = job.phone || '';
@@ -2098,11 +2123,13 @@ function closeModal() {
   cancelAddressSearch();
   document.getElementById('modalOverlay').classList.remove('active');
   editingId = null;
+  editingFromArchive = false;
 }
 
 function saveJob(e) {
   e.preventDefault();
-  const existing = editingId ? data.jobs.find(j => j.id === editingId) : null;
+  const list = editingFromArchive ? data.archive : data.jobs;
+  const existing = editingId ? list.find(j => j.id === editingId) : null;
   const priority = document.getElementById('jobUrgent').checked ? 'urgent' : 'normal';
 
   const job = normalizeJob({
@@ -2120,27 +2147,30 @@ function saveJob(e) {
     // Preserve collection state across an edit; it's not a form field.
     paid: existing?.paid === true,
     paidAt: existing?.paidAt || null,
-    createdAt: existing?.createdAt || Date.now()
+    createdAt: existing?.createdAt || Date.now(),
+    // Keeping completedAt is what leaves an edited History job in History.
+    completedAt: existing?.completedAt || null
   });
 
   if (editingId) {
-    const idx = data.jobs.findIndex(j => j.id === editingId);
-    if (idx >= 0) data.jobs[idx] = job;
+    const idx = list.findIndex(j => j.id === editingId);
+    if (idx >= 0) list[idx] = job;
   } else {
     data.jobs.push(job);
   }
 
-  saveData({ jobs: job.id });
   const savedId = job.id;
   const wasEdit = !!editingId;
+  const fromArchive = editingFromArchive;
+  saveData(fromArchive ? { archive: savedId } : { jobs: savedId });
   closeModal();
   renderAll();
   showToast(wasEdit ? 'Job updated' : 'Job added');
-  if (wasEdit) openJobReport(savedId, false);
+  if (wasEdit) openJobReport(savedId, fromArchive);
 }
 
-function editJob(id) {
-  openModal(id);
+function editJob(id, fromArchive = false) {
+  openModal(id, fromArchive);
 }
 
 function archiveJob(id) {
@@ -2182,26 +2212,6 @@ function restoreJob(id) {
   renderAll();
   switchTab('jobs');
   showToast('Job restored');
-}
-
-function deleteJob(id, fromArchive = false) {
-  askConfirm({
-    title: 'Delete this job?',
-    body: "Can't undo this.",
-    ok: 'Delete',
-    danger: true
-  }).then(ok => {
-    if (!ok) return;
-    if (fromArchive) {
-      data.archive = data.archive.filter(j => j.id !== id);
-    } else {
-      data.jobs = data.jobs.filter(j => j.id !== id);
-    }
-    saveData(fromArchive ? { archive: id } : { jobs: id });
-    closeJobReport();
-    renderAll();
-    showToast('Deleted');
-  });
 }
 
 function renderAll() {
