@@ -1,5 +1,9 @@
-const SHELL_CACHE = 'shopflow-shell-v3';
-const RUNTIME_CACHE = 'shopflow-runtime-v3';
+// Bumping these is optional. Without a bump the shell is served stale-while-
+// revalidate, so a deploy lands one app-open later. Bump only when a change
+// must appear on the next open: activate() then drops the old copies instead
+// of serving them once more.
+const SHELL_CACHE = 'shopflow-shell-v5';
+const RUNTIME_CACHE = 'shopflow-runtime-v5';
 const KEEP = [SHELL_CACHE, RUNTIME_CACHE];
 
 const SHELL = [

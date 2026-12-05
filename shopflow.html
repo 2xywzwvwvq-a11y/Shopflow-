@@ -96,6 +96,7 @@ try {
   .text-btn-danger {
     background: transparent; color: var(--urgent); border: 1px solid var(--border);
   }
+  .text-btn:disabled,
   .text-btn-danger:disabled { opacity: 0.4; }
   .icon-btn {
     background:none; border:none;
@@ -176,11 +177,6 @@ try {
     background: var(--surface-2);
     font-size:14px; color: var(--text-dim); line-height:1.45; margin:12px 0 10px;
   }
-  .card-tools { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-  .tool-tag {
-    background: var(--surface-2);
-    padding:5px 9px; border-radius:6px; font-size:12px; color: var(--text-dim); font-weight:500;
-  }
   .job-report .card-when { margin-top:0; }
   .job-report .card-job { margin-top:12px; }
 
@@ -196,31 +192,6 @@ try {
   .btn:active { transform: scale(0.98); opacity:0.9; }
   .btn-sm { min-height:42px; padding:10px 12px; flex:0 0 auto; font-size:13px; font-weight:600; }
 
-  .tools-reset-row {
-    display:flex; justify-content:flex-end; margin-bottom:8px;
-  }
-  .tools-reset-row .btn { flex:0 0 auto; min-width:72px; }
-
-  .tool-cat {
-    background: var(--surface); border:1px solid var(--border);
-    border-radius: var(--radius); margin-bottom:10px; overflow:hidden;
-  }
-  .tool-cat-header {
-    padding:14px 16px;
-    display:flex; justify-content:space-between; align-items:center;
-    cursor:pointer; font-weight:600; font-size:15px; min-height:52px;
-  }
-  .tool-cat-header::after {
-    content: '›'; font-size:22px; line-height:1; color: var(--text-dim);
-    transform: rotate(90deg); transition: transform 0.15s;
-  }
-  .tool-cat.collapsed .tool-cat-header::after { transform: rotate(0deg); }
-  .tool-cat.collapsed .tool-cat-body { display:none; }
-  .tool-cat-body { padding: 0 16px 10px; }
-  .tool-check {
-    display:flex; align-items:center; gap:12px; padding:12px 0;
-    border-top:1px solid var(--border); min-height:48px; cursor:pointer;
-  }
   .check-box {
     width:24px; height:24px; border-radius:6px; border:1.5px solid var(--border);
     display:flex; align-items:center; justify-content:center;
@@ -228,14 +199,12 @@ try {
   }
   .check-box.checked { background: var(--accent); border-color: var(--accent); }
   .check-box.checked::after { content: '✓'; color:#1a1406; font-weight:700; font-size:14px; }
-  .tool-check.checked span { text-decoration: line-through; opacity:0.45; }
-  .tool-check span { font-size:15px; font-weight:500; }
 
   .tabbar {
     position:fixed; left:50%; bottom:0; z-index:180;
     width:100%; max-width: var(--page-w);
     transform: translateX(-50%);
-    display:grid; grid-template-columns: 1fr 1fr 1fr;
+    display:grid; grid-template-columns: 1fr 1fr;
     padding: 4px 8px var(--safe-bottom);
     min-height: calc(var(--tabbar-h) + var(--safe-bottom));
     background: var(--tabbar-bg);
@@ -363,13 +332,85 @@ try {
     padding:12px 20px; border-radius:10px; font-weight:500; z-index:400;
     transition: transform 0.25s ease;
     pointer-events: none;
+    display:flex; align-items:center; gap:16px;
+    max-width: calc(100vw - 32px);
   }
   .toast.show { transform:translateX(-50%) translateY(0); }
+  .toast-action {
+    background:none; border:none; color: var(--accent);
+    font: inherit; font-size:14px; font-weight:700;
+    padding: 6px 2px; min-height:32px; cursor:pointer;
+    flex-shrink:0; pointer-events: auto;
+  }
+  .toast-action[hidden] { display:none !important; }
+  .jobs-day {
+    margin: 18px 2px 8px; font-size:12px; font-weight:600;
+    color: var(--text-dim); letter-spacing:0.01em;
+  }
+  .jobs-day:first-child { margin-top: 2px; }
+  .jobs-day.overdue .jobs-day-label { color: var(--urgent); }
   .archive-day {
     font-size:12px; font-weight:500; color: var(--text-dim);
     margin: 16px 0 8px;
   }
   .archive-day:first-child { margin-top: 0; }
+  .week-summary {
+    background: var(--surface); border:1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px;
+  }
+  .week-head {
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    margin: 0 -8px;
+  }
+  .week-range {
+    flex:1; text-align:center;
+    font-size:12px; font-weight:600; color: var(--text-dim);
+    text-transform:uppercase; letter-spacing:0.04em;
+  }
+  .week-nav {
+    width:36px; height:36px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    background:none; border:none; border-radius:8px;
+    color: var(--text); font-size:20px; font-weight:600;
+    line-height:1; cursor:pointer;
+  }
+  .week-nav:active { background: var(--surface-2); }
+  .week-nav:disabled { color: var(--border); cursor:default; background:none; }
+  .week-now {
+    width:100%; margin-top:10px; min-height:36px;
+    background:none; border:1px solid var(--border); border-radius:8px;
+    color: var(--accent); font: inherit; font-size:13px; font-weight:600;
+    cursor:pointer;
+  }
+  .week-now:active { background: var(--surface-2); }
+  .week-total {
+    margin-top:4px; font-size:18px; font-weight:600;
+    letter-spacing:-0.02em; font-variant-numeric: tabular-nums;
+    text-align:center;
+  }
+  .week-owed {
+    margin-top:6px; font-size:13px; font-weight:500; color: var(--urgent);
+  }
+  .pay-toggle {
+    width:100%; min-height:48px; margin: 12px 0 0;
+    display:flex; align-items:center; gap:10px;
+    background: var(--surface-2); border:1px solid var(--border);
+    border-radius:10px; padding: 10px 14px;
+    color: var(--text-dim); font: inherit; font-size:15px; font-weight:600;
+    cursor:pointer; text-align:left;
+  }
+  .pay-toggle.paid { color: var(--cash); border-color: var(--cash); }
+  .pay-box {
+    width:20px; height:20px; border-radius:5px; flex-shrink:0;
+    border:1.5px solid currentColor;
+    display:flex; align-items:center; justify-content:center;
+    font-size:13px; line-height:1;
+  }
+  .pay-toggle.paid .pay-box { background: var(--cash); color:#0b1a10; }
+  .paid-mark {
+    font-size:12px; font-weight:600; color: var(--cash);
+    flex-shrink:0;
+  }
 
   .sync-pill {
     font-size:12px; font-weight:500;
@@ -424,6 +465,7 @@ try {
       <div class="sync-pill" id="syncPill" hidden>On phone</div>
       <button class="text-btn" id="newJobBtn" type="button" onclick="openModal()">+ Job</button>
       <button class="text-btn text-btn-ghost" id="selectCancelBtn" type="button" hidden onclick="exitSelectJobs()">Cancel</button>
+      <button class="text-btn" id="selectRestoreBtn" type="button" hidden disabled onclick="restoreSelectedJobs()">Restore</button>
       <button class="text-btn text-btn-danger" id="selectDeleteBtn" type="button" hidden disabled onclick="deleteSelectedJobs()">Delete</button>
       <button class="icon-btn" id="moreBtn" type="button" onclick="toggleHeaderMenu(event)" title="More" aria-label="More">⋯</button>
       <div class="header-menu" id="headerMenu">
@@ -439,10 +481,6 @@ try {
   <div id="jobsList"></div>
 </div>
 
-<div class="section" id="toolsSection">
-  <div id="toolsList"></div>
-</div>
-
 <div class="section" id="archiveSection">
   <div id="archiveList"></div>
   <div class="hint">Completed jobs stay on the shared board until you delete them.</div>
@@ -450,7 +488,6 @@ try {
 
 <nav class="tabbar" aria-label="Main">
   <button type="button" class="tabbar-btn active" data-tab="jobs" onclick="switchTab('jobs')">Jobs</button>
-  <button type="button" class="tabbar-btn" data-tab="tools" onclick="switchTab('tools')">Tools</button>
   <button type="button" class="tabbar-btn" data-tab="archive" onclick="switchTab('archive')">History</button>
 </nav>
 
@@ -496,7 +533,7 @@ try {
         <label class="form-label" for="jobPrice">Price</label>
         <select class="form-select" id="jobPrice"></select>
       </div>
-      <button type="button" class="more-toggle" id="moreToggle" onclick="toggleFormMore()">More — urgent, notes</button>
+      <button type="button" class="more-toggle" id="moreToggle" onclick="toggleFormMore()">More</button>
       <div class="form-more" id="formMore">
         <label class="check-row"><input type="checkbox" id="jobUrgent"> Mark urgent</label>
         <div class="form-group">
@@ -564,7 +601,10 @@ try {
   </div>
 </div>
 
-<div class="toast" id="toast"><span id="toastMsg">Saved!</span></div>
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span id="toastMsg">Saved!</span>
+  <button type="button" class="toast-action" id="toastAction" hidden>Undo</button>
+</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -593,42 +633,9 @@ const FIREBASE_CONFIG = {
 
 const SYNC_LS = 'shopflow_sync';
 
-const TRUCK_TOOLS = [
-  {
-    name: 'Daily items',
-    tools: ['Phone + portable charger', 'Gloves', 'Flashlight', 'Pocket screwdriver', 'Shop towels', 'Hand cleaner', 'Water / snacks', 'Extra shirt']
-  },
-  {
-    name: 'Oil change',
-    tools: ['Floor jack + stands', '3/8 socket set', 'Oil drain pan', 'Funnel', 'Oil filter wrench', 'Oil', 'Filter', 'Shop towels']
-  },
-  {
-    name: 'Brakes',
-    tools: ['Floor jack + stands', '3/8 socket set', 'Caliper tool', 'Hammer', 'Brake cleaner']
-  },
-  {
-    name: 'Alternator',
-    tools: ['Socket set', 'Wrench set', 'Belt tool', 'Test light/multimeter']
-  },
-  {
-    name: 'Battery test',
-    tools: ['Jump pack', 'Socket set', 'Terminal brush', 'Test light/multimeter']
-  },
-  {
-    name: 'AC',
-    tools: ['Gauges', 'Vacuum pump', 'Refrigerant']
-  },
-  {
-    name: 'Diag',
-    tools: ['OBD2 scanner', 'Multimeter / test light', 'Flashlight', 'Jump pack / cables', 'Screwdrivers']
-  }
-];
-
 let data = {
-  version: 14,
+  version: 15,
   jobs: [],
-  toolCategories: TRUCK_TOOLS,
-  toolState: {},
   archive: [],
   theme: 'dark'
 };
@@ -637,7 +644,8 @@ let editingId = null;
 let formWho = [];
 let reportJobId = null;
 let reportFromArchive = false;
-let expandedToolCats = new Set();
+let toastAction = null;
+let toastTimer = null;
 let currentTab = 'jobs';
 let selectingJobs = false;
 const selectedJobIds = new Set();
@@ -672,6 +680,7 @@ function init() {
   document.getElementById('jobsList').addEventListener('click', onJobsClick);
   document.getElementById('archiveList').addEventListener('click', onArchiveClick);
   document.getElementById('jobReport').addEventListener('click', onReportClick);
+  document.getElementById('toastAction').addEventListener('click', runToastAction);
   try { localStorage.removeItem('shopflow_maps_key'); } catch (e) {}
   bindAddressSuggestions();
   watchAuth();
@@ -708,13 +717,10 @@ function migrate(parsed) {
 
   const archiveJobs = archive.map(normalizeJob);
 
-  const useTruckTools = !parsed.version || parsed.version < 14 || !Array.isArray(parsed.toolCategories);
   data = {
-    version: 14,
+    version: 15,
     jobs: activeJobs,
     archive: archiveJobs,
-    toolCategories: useTruckTools ? TRUCK_TOOLS : parsed.toolCategories,
-    toolState: useTruckTools ? {} : (parsed.toolState || {}),
     theme: parsed.theme === 'light' ? 'light' : 'dark'
   };
   // Normalizing legacy local data is not a board edit; it reaches the cloud
@@ -793,7 +799,6 @@ function paintPriceSelect(selected) {
 }
 
 function normalizeJob(job) {
-  const status = ['queued', 'onsite', 'waiting'].includes(job.status) ? job.status : 'queued';
   return {
     id: job.id || newJobId(),
     customer: job.customer || '',
@@ -804,10 +809,12 @@ function normalizeJob(job) {
     desc: job.desc || '',
     priority: ['urgent', 'warning', 'normal'].includes(job.priority) ? job.priority : 'normal',
     assignedTo: serializeAssigned(job.assignedTo),
-    status,
-    tools: job.tools || '',
     notes: job.notes || '',
     price: parsePrice(job.price),
+    // paidAt is what money totals count by, so a job finished Friday and paid
+    // Tuesday lands in the week it was actually collected.
+    paid: job.paid === true || !!job.paidAt,
+    paidAt: job.paidAt || (job.paid === true ? (job.completedAt || Date.now()) : null),
     createdAt: job.createdAt || Date.now(),
     completedAt: job.completedAt || null
   };
@@ -930,10 +937,10 @@ function jobForCloud(job) {
     desc: job.desc || '',
     priority: job.priority || 'normal',
     assignedTo: job.assignedTo || '',
-    status: job.status || 'queued',
-    tools: job.tools || '',
     notes: job.notes || '',
     price: parsePrice(job.price),
+    paid: job.paid === true,
+    paidAt: job.paidAt || null,
     createdAt: job.createdAt || Date.now(),
     completedAt: job.completedAt || null
   };
@@ -1242,8 +1249,14 @@ async function resetPassword() {
 }
 
 function switchTab(tab) {
-  if (selectingJobs && tab !== 'jobs') exitSelectJobs();
+  if (selectingJobs && tab !== currentTab) exitSelectJobs();
   currentTab = tab;
+  // Landing on History always starts at the current week rather than wherever
+  // the last look left off.
+  if (tab === 'archive' && summaryWeekOffset !== 0) {
+    summaryWeekOffset = 0;
+    renderArchive();
+  }
   document.querySelectorAll('.tabbar-btn').forEach(p => p.classList.toggle('active', p.dataset.tab === tab));
   document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === tab + 'Section'));
   closeHeaderMenu();
@@ -1266,32 +1279,36 @@ function updateSelectChrome() {
   const newJobBtn = document.getElementById('newJobBtn');
   const moreBtn = document.getElementById('moreBtn');
   const cancelBtn = document.getElementById('selectCancelBtn');
+  const restoreBtn = document.getElementById('selectRestoreBtn');
   const deleteBtn = document.getElementById('selectDeleteBtn');
+  const nonePicked = selectedJobIds.size === 0;
   if (newJobBtn) newJobBtn.hidden = on || currentTab !== 'jobs';
   if (moreBtn) moreBtn.hidden = on;
   if (cancelBtn) cancelBtn.hidden = !on;
+  if (restoreBtn) {
+    restoreBtn.hidden = !on || currentTab !== 'archive';
+    restoreBtn.disabled = nonePicked;
+  }
   if (deleteBtn) {
     deleteBtn.hidden = !on;
-    deleteBtn.disabled = selectedJobIds.size === 0;
+    deleteBtn.disabled = nonePicked;
   }
 }
 
 function startSelectJobs() {
   closeHeaderMenu();
   closeJobReport();
-  if (!data.jobs.length) {
+  const fromArchive = currentTab === 'archive';
+  const list = fromArchive ? data.archive : data.jobs;
+  if (!list.length) {
     showToast('No jobs to select');
     return;
-  }
-  if (currentTab !== 'jobs') {
-    currentTab = 'jobs';
-    document.querySelectorAll('.tabbar-btn').forEach(p => p.classList.toggle('active', p.dataset.tab === 'jobs'));
-    document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'jobsSection'));
   }
   selectingJobs = true;
   selectedJobIds.clear();
   updateSelectChrome();
-  renderJobs();
+  if (fromArchive) renderArchive();
+  else renderJobs();
 }
 
 function exitSelectJobs() {
@@ -1300,12 +1317,14 @@ function exitSelectJobs() {
   selectedJobIds.clear();
   updateSelectChrome();
   renderJobs();
+  renderArchive();
 }
 
 function toggleJobSelected(id) {
   if (selectedJobIds.has(id)) selectedJobIds.delete(id);
   else selectedJobIds.add(id);
-  const card = document.querySelector('#jobsList .card[data-id="' + CSS.escape(id) + '"]');
+  const root = currentTab === 'archive' ? '#archiveList' : '#jobsList';
+  const card = document.querySelector(root + ' .card[data-id="' + CSS.escape(id) + '"]');
   if (card) {
     const on = selectedJobIds.has(id);
     card.classList.toggle('selected', on);
@@ -1317,6 +1336,7 @@ function toggleJobSelected(id) {
 function deleteSelectedJobs() {
   const ids = Array.from(selectedJobIds);
   if (!ids.length) return;
+  const fromArchive = currentTab === 'archive';
   const n = ids.length;
   askConfirm({
     title: n === 1 ? 'Delete this job?' : 'Delete ' + n + ' jobs?',
@@ -1326,14 +1346,37 @@ function deleteSelectedJobs() {
   }).then(ok => {
     if (!ok) return;
     const idSet = new Set(ids);
-    data.jobs = data.jobs.filter(j => !idSet.has(j.id));
+    if (fromArchive) data.archive = data.archive.filter(j => !idSet.has(j.id));
+    else data.jobs = data.jobs.filter(j => !idSet.has(j.id));
     selectingJobs = false;
     selectedJobIds.clear();
-    saveData({ jobs: ids });
+    saveData(fromArchive ? { archive: ids } : { jobs: ids });
     updateSelectChrome();
     renderAll();
     showToast(n === 1 ? 'Deleted' : n + ' jobs deleted');
   });
+}
+
+function restoreSelectedJobs() {
+  const ids = Array.from(selectedJobIds);
+  if (!ids.length || currentTab !== 'archive') return;
+  const idSet = new Set(ids);
+  const moving = data.archive.filter(j => idSet.has(j.id));
+  if (!moving.length) return;
+  const live = new Set(data.jobs.map(j => j.id));
+  moving.forEach(job => {
+    delete job.completedAt;
+    if (!live.has(job.id)) data.jobs.push(job);
+  });
+  data.archive = data.archive.filter(j => !idSet.has(j.id));
+  selectingJobs = false;
+  selectedJobIds.clear();
+  saveData({ jobs: ids, archive: ids });
+  updateSelectChrome();
+  renderAll();
+  switchTab('jobs');
+  const n = moving.length;
+  showToast(n === 1 ? 'Job restored' : n + ' jobs restored');
 }
 
 function applyTheme(theme) {
@@ -1574,14 +1617,50 @@ function imessageHref(phone) {
 }
 
 function sortJobs(jobs) {
-  const priorityOrder = { urgent: 0, warning: 1, normal: 2 };
+  const priorityOrder = { urgent: 0, normal: 1 };
   return jobs.slice().sort((a, b) => {
-    const pa = (priorityOrder[a.priority] ?? 2) - (priorityOrder[b.priority] ?? 2);
+    const pa = (priorityOrder[a.priority] ?? 1) - (priorityOrder[b.priority] ?? 1);
     if (pa !== 0) return pa;
     const wa = a.when ? new Date(a.when).getTime() : Infinity;
     const wb = b.when ? new Date(b.when).getTime() : Infinity;
     return wa - wb;
   });
+}
+
+function jobWhenMs(job) {
+  if (!job.when) return Infinity;
+  const t = new Date(job.when).getTime();
+  return Number.isNaN(t) ? Infinity : t;
+}
+
+function startOfDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+function dayLabel(when) {
+  if (!when) return 'No date';
+  const d = new Date(when);
+  if (Number.isNaN(d.getTime())) return 'No date';
+  const days = Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  if (days === -1) return 'Yesterday';
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+// One section per day so a glance answers "what's today" without reading times.
+// Undated jobs sink to the bottom; urgent jobs lead inside their own day.
+function groupJobsByDay(jobs) {
+  const byTime = jobs.slice().sort((a, b) => jobWhenMs(a) - jobWhenMs(b));
+  const groups = [];
+  byTime.forEach(job => {
+    const key = jobWhenMs(job) === Infinity ? '' : new Date(jobWhenMs(job)).toDateString();
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.jobs.push(job);
+    else groups.push({ key, label: dayLabel(job.when), past: key ? jobWhenMs(job) < startOfDay(new Date()) : false, jobs: [job] });
+  });
+  groups.forEach(g => { g.jobs = sortJobs(g.jobs); });
+  return groups;
 }
 
 function renderJobs() {
@@ -1600,7 +1679,11 @@ function renderJobs() {
     return;
   }
 
-  list.innerHTML = sortJobs(data.jobs).map(jobCardHtml).join('');
+  list.innerHTML = groupJobsByDay(data.jobs).map(g => {
+    return `<div class="jobs-day${g.past ? ' overdue' : ''}">
+        <span class="jobs-day-label">${esc(g.label)}</span>
+      </div>` + g.jobs.map(jobCardHtml).join('');
+  }).join('');
 }
 
 function jobIdentity(job) {
@@ -1653,7 +1736,6 @@ function onJobsClick(e) {
 function jobReportHtml(job, fromArchive) {
   const identity = jobIdentity(job);
   const overdue = !fromArchive && isOverdue(job);
-  const tools = job.tools ? job.tools.split(',').map(t => t.trim()).filter(Boolean) : [];
   const call = job.phone ? `<a href="${telHref(job.phone)}">Call</a>` : '';
   const text = job.phone
     ? `<a href="${esc(imessageHref(job.phone))}" data-act="imessage">Text</a>`
@@ -1666,7 +1748,15 @@ function jobReportHtml(job, fromArchive) {
     ? `<button class="btn btn-danger" type="button" data-act="delete">Delete</button>
       <button class="btn btn-primary" type="button" data-act="restore">Restore</button>`
     : `<button class="btn btn-ghost" type="button" data-act="edit">Edit</button>
-      <button class="btn btn-ghost" type="button" data-act="done">Complete</button>`;
+      <button class="btn btn-primary" type="button" data-act="done">Complete</button>`;
+
+  // Collecting is its own step and can happen before or after completing, so
+  // the toggle shows on live jobs and on History jobs alike.
+  const paidRow = `
+    <button class="pay-toggle${job.paid ? ' paid' : ''}" type="button" data-act="toggle-paid">
+      <span class="pay-box">${job.paid ? '✓' : ''}</span>
+      <span>${job.paid ? 'Paid' + paidWhen(job) : 'Not paid yet'}</span>
+    </button>`;
 
   return `
     <div class="modal-title report-title" id="reportTitle">
@@ -1678,11 +1768,39 @@ function jobReportHtml(job, fromArchive) {
     ${job.desc ? `<div class="card-job">${esc(job.desc)}</div>` : ''}
     ${job.priority === 'urgent' ? '<div class="urgent-mark">Urgent</div>' : ''}
     ${job.notes ? `<div class="card-notes">${esc(job.notes)}</div>` : ''}
-    ${tools.length ? `<div class="card-tools">${tools.map(t => `<span class="tool-tag">${esc(t)}</span>`).join('')}</div>` : ''}
     ${(call || text || maps) ? `<div class="card-links">${call}${text}${maps}</div>` : ''}
+    ${paidRow}
     <div class="modal-actions">
       ${actions}
     </div>`;
+}
+
+function paidWhen(job) {
+  if (!job.paidAt) return '';
+  return ' · ' + new Date(job.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+// Monday-start, Friday-end week. Saturday and Sunday are outside it by design.
+function startOfWeek(ts) {
+  const d = new Date(ts);
+  const day = d.getDay(); // 0 = Sunday
+  // Saturday and Sunday belong to the Mon–Fri week that just ended.
+  const back = day === 0 ? 6 : day === 6 ? 5 : day - 1;
+  d.setDate(d.getDate() - back);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+function toggleJobPaid(id) {
+  const job = [...data.jobs, ...data.archive].find(j => j.id === id);
+  if (!job) return;
+  job.paid = !job.paid;
+  job.paidAt = job.paid ? Date.now() : null;
+  const inArchive = data.archive.some(j => j.id === id);
+  saveData(inArchive ? { archive: id } : { jobs: id });
+  paintJobReport();
+  renderAll();
+  showToast(job.paid ? 'Marked paid' : 'Marked unpaid');
 }
 
 function openJobReport(id, fromArchive) {
@@ -1719,6 +1837,7 @@ function onReportClick(e) {
   else if (act === 'edit') editJob(id);
   else if (act === 'restore') restoreJob(id);
   else if (act === 'delete') deleteJob(id, true);
+  else if (act === 'toggle-paid') toggleJobPaid(id);
   else if (act === 'imessage') {
     e.preventDefault();
     const href = actEl.getAttribute('href');
@@ -1726,19 +1845,138 @@ function onReportClick(e) {
   }
 }
 
+// Money totals count by paidAt, so a job finished Friday and collected Tuesday
+// shows in the week it was actually paid. Unpriced jobs are counted out loud
+// rather than quietly adding zero. Every paid job keeps its paidAt, so past
+// weeks can be rebuilt exactly rather than stored as running totals.
+let summaryWeekOffset = 0;
+
+function allJobs() {
+  return data.jobs.concat(data.archive);
+}
+
+// Shifts by whole calendar weeks so a DST change can't slide the boundary.
+function weekStartFor(offset) {
+  const d = new Date(startOfWeek(Date.now()));
+  d.setDate(d.getDate() + offset * 7);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+// The oldest week with anything in it, so "previous" stops where the data does.
+function earliestWeekStart() {
+  let min = Infinity;
+  allJobs().forEach(j => {
+    const t = j.paidAt || j.completedAt;
+    if (!t) return;
+    const ws = startOfWeek(t);
+    if (ws < min) min = ws;
+  });
+  return min === Infinity ? startOfWeek(Date.now()) : min;
+}
+
+function weekRangeLabel(weekStart) {
+  const start = new Date(weekStart);
+  const end = new Date(weekStart);
+  end.setDate(end.getDate() + 4); // Friday
+  const fmt = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // Only the running week absorbs weekend money, so only it says so.
+  const isCurrent = weekStart === startOfWeek(Date.now());
+  const weekendNow = [0, 6].includes(new Date().getDay());
+  return fmt(start) + ' – ' + fmt(end) + (isCurrent && weekendNow ? ' + weekend' : '');
+}
+
+function weekSummaryHtml() {
+  const weekStart = weekStartFor(summaryWeekOffset);
+  const isCurrent = weekStart === startOfWeek(Date.now());
+  const canGoBack = weekStart > earliestWeekStart();
+  const canGoForward = summaryWeekOffset < 0;
+
+  let collected = 0;
+  let paidJobs = 0;
+  let unpriced = 0;
+  allJobs().forEach(job => {
+    if (!job.paid || !job.paidAt) return;
+    // startOfWeek() folds a Saturday or Sunday payment into the Mon–Fri week
+    // that just ended, so weekend money sits in a week you can still browse to.
+    if (startOfWeek(job.paidAt) !== weekStart) return;
+    paidJobs++;
+    if (job.price == null) unpriced++;
+    else collected += job.price;
+  });
+
+  // Owed belongs to the week the job was finished, so browsing back shows what
+  // was still outstanding then. Work still on the board isn't due yet.
+  const outstanding = data.archive.filter(j =>
+    !j.paid && j.price != null && j.completedAt &&
+    startOfWeek(j.completedAt) === weekStart);
+  const owed = outstanding.reduce((sum, j) => sum + j.price, 0);
+
+  const parts = [`${paidJobs} job${paidJobs === 1 ? '' : 's'} paid`, formatPrice(collected) || '$0'];
+  if (unpriced) parts.push(unpriced + ' unpriced');
+  const owedLine = owed > 0
+    ? `<div class="week-owed">${esc(formatPrice(owed))} still owed on ${outstanding.length} job${outstanding.length === 1 ? '' : 's'}</div>`
+    : '';
+
+  return `
+    <div class="week-summary">
+      <div class="week-head">
+        <button class="week-nav" type="button" data-week="-1" aria-label="Previous week"${canGoBack ? '' : ' disabled'}>‹</button>
+        <div class="week-range">${esc(weekRangeLabel(weekStart))}</div>
+        <button class="week-nav" type="button" data-week="1" aria-label="Next week"${canGoForward ? '' : ' disabled'}>›</button>
+      </div>
+      <div class="week-total">${esc(parts.join(' · '))}</div>
+      ${owedLine}
+      ${isCurrent ? '' : '<button class="week-now" type="button" data-week="0">Back to this week</button>'}
+    </div>`;
+}
+
+// Moves the summary card between weeks without touching the tab.
+function stepSummaryWeek(delta) {
+  if (delta === 0) {
+    summaryWeekOffset = 0;
+    renderArchive();
+    return;
+  }
+  const next = summaryWeekOffset + delta;
+  const start = weekStartFor(next);
+  if (start > startOfWeek(Date.now())) return;
+  if (start < earliestWeekStart()) return;
+  summaryWeekOffset = next;
+  renderArchive();
+}
+
 function renderArchive() {
   const list = document.getElementById('archiveList');
+  const weekStart = weekStartFor(summaryWeekOffset);
+  // The list follows the selected week so the number above it and the jobs
+  // below it describe the same span of time. History groups by the day a job
+  // was finished; the summary totals by the day money came in, so a job paid
+  // in a later week can differ between the two.
+  const visible = data.archive.filter(j => {
+    if (!j.completedAt) return summaryWeekOffset === 0;
+    return startOfWeek(j.completedAt) === weekStart;
+  });
 
   if (!data.archive.length) {
-    list.innerHTML = `
+    // Still show the summary: a job can be paid while it's still on the board.
+    list.innerHTML = weekSummaryHtml() + `
       <div class="empty-state">
         <p>No completed jobs yet.</p>
       </div>`;
     return;
   }
 
+  if (!visible.length) {
+    list.innerHTML = weekSummaryHtml() + `
+      <div class="empty-state">
+        <p>Nothing finished this week.</p>
+      </div>`;
+    return;
+  }
+
   const groups = [];
-  const sorted = data.archive.slice().sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+  const sorted = visible.slice().sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
   sorted.forEach(job => {
     const label = job.completedAt
       ? new Date(job.completedAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -1748,84 +1986,40 @@ function renderArchive() {
     else last.jobs.push(job);
   });
 
-  list.innerHTML = groups.map(g => {
+  list.innerHTML = weekSummaryHtml() + groups.map(g => {
     return `<div class="archive-day">${esc(g.label)}</div>` + g.jobs.map(job => {
       const who = whoLabel(job.assignedTo);
       const identity = jobIdentity(job);
+      const selectingArchive = selectingJobs && currentTab === 'archive';
+      const selected = selectingArchive && selectedJobIds.has(job.id);
       return `
-        <div class="card archive-card" data-id="${esc(job.id)}">
+        <div class="card archive-card${selected ? ' selected' : ''}" data-id="${esc(job.id)}">
           <div class="card-top">
+            ${selectingArchive ? `<span class="check-box${selected ? ' checked' : ''}"></span>` : ''}
             <div class="card-identity">${esc(identity || job.desc)}</div>
             ${cardPriceHtml(job)}
           </div>
-          ${who ? `<div class="card-sub"><span class="who">${esc(who)}</span></div>` : ''}
+          ${(who || job.paid) ? `<div class="card-sub">${who ? `<span class="who">${esc(who)}</span>` : ''}${job.paid ? '<span class="paid-mark">Paid</span>' : ''}</div>` : ''}
         </div>`;
     }).join('');
   }).join('');
 }
 
 function onArchiveClick(e) {
+  const nav = e.target.closest('[data-week]');
+  if (nav) {
+    e.preventDefault();
+    stepSummaryWeek(Number(nav.dataset.week));
+    return;
+  }
   const card = e.target.closest('.card');
   if (!card) return;
+  if (selectingJobs) {
+    e.preventDefault();
+    toggleJobSelected(card.dataset.id);
+    return;
+  }
   openJobReport(card.dataset.id, true);
-}
-
-function renderTools() {
-  const list = document.getElementById('toolsList');
-  const cats = data.toolCategories;
-
-  list.innerHTML = `
-    <div class="tools-reset-row">
-      <button class="btn btn-ghost btn-sm" type="button" onclick="resetTruckChecklist()">Reset</button>
-    </div>` + cats.map((cat, ci) => {
-    const checkedCount = cat.tools.filter((_, ti) => data.toolState[`${ci}-${ti}`]).length;
-    const isCollapsed = !expandedToolCats.has(ci);
-    return `
-      <div class="tool-cat ${isCollapsed ? 'collapsed' : ''}" id="toolCat-${ci}">
-        <div class="tool-cat-header" onclick="toggleToolCat(${ci})">
-          <span>${esc(cat.name)} <span style="color:var(--text-dim);font-weight:500;">${checkedCount}/${cat.tools.length}</span></span>
-        </div>
-        <div class="tool-cat-body">
-          ${cat.tools.map((tool, ti) => {
-            const key = `${ci}-${ti}`;
-            const on = data.toolState[key] ? 'checked' : '';
-            return `
-              <div class="tool-check ${on}" onclick="toggleTool('${key}')">
-                <div class="check-box ${on}"></div>
-                <span>${esc(tool)}</span>
-              </div>`;
-          }).join('')}
-        </div>
-      </div>`;
-  }).join('');
-}
-
-function toggleToolCat(ci) {
-  if (expandedToolCats.has(ci)) expandedToolCats.delete(ci);
-  else expandedToolCats.add(ci);
-  document.getElementById('toolCat-' + ci).classList.toggle('collapsed', !expandedToolCats.has(ci));
-}
-
-function toggleTool(key) {
-  data.toolState[key] = !data.toolState[key];
-  saveData({ cloud: false });
-  renderTools();
-}
-
-function resetTruckChecklist() {
-  askConfirm({
-    title: 'Reset tools?',
-    body: 'Clears checkmarks for a new day.',
-    ok: 'Reset',
-    danger: false
-  }).then(ok => {
-    if (!ok) return;
-    data.toolState = {};
-    expandedToolCats = new Set();
-    saveData({ cloud: false });
-    renderTools();
-    showToast('Checklist reset');
-  });
 }
 
 function paintFormWho() {
@@ -1848,7 +2042,7 @@ function toggleFormMore(force) {
   box.classList.toggle('open', open);
   const toggle = document.getElementById('moreToggle');
   toggle.classList.toggle('open', open);
-  toggle.textContent = open ? 'Less details' : 'More — urgent, notes';
+  toggle.textContent = open ? 'Less details' : 'More';
 }
 
 function openModal(editId = null) {
@@ -1892,11 +2086,7 @@ function closeModal() {
 function saveJob(e) {
   e.preventDefault();
   const existing = editingId ? data.jobs.find(j => j.id === editingId) : null;
-  let priority = existing?.priority === 'warning' ? 'warning' : 'normal';
-  if (document.getElementById('jobUrgent').checked) priority = 'urgent';
-  else if (existing?.priority === 'urgent') priority = 'normal';
-
-  const status = existing?.status || 'queued';
+  const priority = document.getElementById('jobUrgent').checked ? 'urgent' : 'normal';
 
   const job = normalizeJob({
     id: editingId || newJobId(),
@@ -1908,10 +2098,11 @@ function saveJob(e) {
     desc: document.getElementById('jobDesc').value.trim(),
     priority,
     assignedTo: serializeAssigned(formWho),
-    status,
-    tools: existing?.tools || '',
     notes: document.getElementById('jobNotes').value.trim(),
     price: document.getElementById('jobPrice').value,
+    // Preserve collection state across an edit; it's not a form field.
+    paid: existing?.paid === true,
+    paidAt: existing?.paidAt || null,
     createdAt: existing?.createdAt || Date.now()
   });
 
@@ -1936,24 +2127,30 @@ function editJob(id) {
 }
 
 function archiveJob(id) {
-  if (!data.jobs.some(j => j.id === id)) return;
-  askConfirm({
-    title: 'Complete this job?',
-    body: 'It moves to History.',
-    ok: 'Complete'
-  }).then(ok => {
-    if (!ok) return;
-    const idx = data.jobs.findIndex(j => j.id === id);
-    if (idx < 0) return;
-    const job = data.jobs[idx];
-    job.completedAt = Date.now();
-    data.archive.push(job);
-    data.jobs.splice(idx, 1);
-    closeJobReport();
-    saveData({ jobs: id, archive: id });
-    renderAll();
-    showToast('Job completed');
-  });
+  const idx = data.jobs.findIndex(j => j.id === id);
+  if (idx < 0) return;
+  const job = data.jobs[idx];
+  job.completedAt = Date.now();
+  data.archive.push(job);
+  data.jobs.splice(idx, 1);
+  closeJobReport();
+  saveData({ jobs: id, archive: id });
+  renderAll();
+  // Complete is the repeat action of the day, so it happens on one tap and
+  // leaves an undo window instead of asking first.
+  showToast('Job completed', { label: 'Undo', run: () => undoComplete(id) });
+}
+
+function undoComplete(id) {
+  const idx = data.archive.findIndex(j => j.id === id);
+  if (idx < 0) return;
+  const job = data.archive[idx];
+  delete job.completedAt;
+  data.archive.splice(idx, 1);
+  if (!data.jobs.some(j => j.id === id)) data.jobs.push(job);
+  saveData({ jobs: id, archive: id });
+  renderAll();
+  showToast('Job back on the board');
 }
 
 function restoreJob(id) {
@@ -1961,7 +2158,6 @@ function restoreJob(id) {
   if (idx < 0) return;
   const job = data.archive[idx];
   delete job.completedAt;
-  job.status = 'queued';
   data.jobs.push(job);
   data.archive.splice(idx, 1);
   closeJobReport();
@@ -1993,7 +2189,6 @@ function deleteJob(id, fromArchive = false) {
 
 function renderAll() {
   renderJobs();
-  renderTools();
   renderArchive();
   paintJobReport();
 }
@@ -2004,11 +2199,32 @@ function esc(str) {
   return div.innerHTML;
 }
 
-function showToast(msg) {
+function showToast(msg, action) {
   const t = document.getElementById('toast');
+  const btn = document.getElementById('toastAction');
   document.getElementById('toastMsg').textContent = msg;
+  toastAction = action || null;
+  clearTimeout(toastTimer);
+  if (btn) {
+    btn.hidden = !toastAction;
+    btn.textContent = (toastAction && toastAction.label) || 'Undo';
+  }
   t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2500);
+  toastTimer = setTimeout(hideToast, toastAction ? 5000 : 2500);
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  document.getElementById('toast').classList.remove('show');
+  toastAction = null;
+  const btn = document.getElementById('toastAction');
+  if (btn) btn.hidden = true;
+}
+
+function runToastAction() {
+  const action = toastAction;
+  hideToast();
+  if (action && typeof action.run === 'function') action.run();
 }
 
 async function shareBoard() {
@@ -2050,9 +2266,34 @@ function formatShareJob(j) {
 }
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+  // A new worker only takes control after this page has already rendered, so
+  // without this the phone shows the previous deploy and needs a second open.
+  // Reloading once on takeover puts the new version on screen the same visit.
+  // Pages that were never controlled before (first install) are left alone so
+  // a fresh visit doesn't reload under the user for no reason.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    // Never reload out from under a job being typed; the new copy is cached,
+    // so it shows on the next open instead.
+    if (jobFormIsDirty()) return;
+    reloading = true;
+    window.location.reload();
   });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(reg => reg.update().catch(() => {}))
+      .catch(() => {});
+  });
+}
+
+// True while the New/Edit Job sheet is open with something typed into it.
+function jobFormIsDirty() {
+  const overlay = document.getElementById('modalOverlay');
+  if (!overlay || !overlay.classList.contains('active')) return false;
+  return ['custName', 'custPhone', 'custVehicle', 'jobAddress', 'jobDesc', 'jobNotes']
+    .some(id => (document.getElementById(id)?.value || '').trim() !== '');
 }
 
 init();
