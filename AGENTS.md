@@ -54,6 +54,8 @@ add the row here so the numbering stays honest.
 | v1.8 | Version number in Settings instead of a date stamp |
 | v1.9 | History jobs can be edited; Delete moved behind Select job |
 | v2.0 | A week's money follows the week the job was finished, not the day it was paid |
+| v2.1 | The board stops moving behind an open card, and a stray drag no longer closes it |
+| v2.2 | Cancel and the backdrop ask before throwing away an unsaved job edit |
 
 `<meta name="shopflow-build">` stays as a date stamp. It decides whether a newer
 deploy exists; the `shopflow-version` number is what people read.

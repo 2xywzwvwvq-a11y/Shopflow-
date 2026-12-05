@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
-<meta name="shopflow-build" content="2026-12-05.6">
-<meta name="shopflow-version" content="v2.0">
+<meta name="shopflow-build" content="2026-12-05.8">
+<meta name="shopflow-version" content="v2.2">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -500,7 +500,7 @@ try {
   <button type="button" class="tabbar-btn" data-tab="archive" onclick="switchTab('archive')">History</button>
 </nav>
 
-<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+<div class="modal-overlay" id="modalOverlay" onclick="backdropTap(event, requestCloseModal)">
   <div class="modal">
     <div class="modal-title" id="modalTitle">New Job</div>
     <form id="jobForm" onsubmit="saveJob(event)">
@@ -551,20 +551,20 @@ try {
         </div>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button type="button" class="btn btn-ghost" onclick="requestCloseModal()">Cancel</button>
         <button type="submit" class="btn btn-primary">Save Job</button>
       </div>
     </form>
   </div>
 </div>
 
-<div class="modal-overlay" id="reportOverlay" onclick="if(event.target===this)closeJobReport()">
+<div class="modal-overlay" id="reportOverlay" onclick="backdropTap(event, closeJobReport)">
   <div class="modal job-report" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
     <div id="jobReport"></div>
   </div>
 </div>
 
-<div class="modal-overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()">
+<div class="modal-overlay" id="settingsOverlay" onclick="backdropTap(event, closeSettings)">
   <div class="modal">
     <div class="modal-title">Settings</div>
     <div class="settings-row">
@@ -605,7 +605,7 @@ try {
   </div>
 </div>
 
-<div class="modal-overlay confirm-overlay" id="confirmOverlay" onclick="if(event.target===this)closeConfirm(false)">
+<div class="modal-overlay confirm-overlay" id="confirmOverlay" onclick="backdropTap(event, () => closeConfirm(false))">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
     <div class="modal-title" id="confirmTitle">Are you sure?</div>
     <p class="confirm-copy" id="confirmBody"></p>
@@ -1432,11 +1432,100 @@ function openSettings() {
   paintBuildStamp();
   const btn = document.getElementById('forceUpdateBtn');
   if (btn) btn.disabled = false;
-  document.getElementById('settingsOverlay').classList.add('active');
+  openSheet('settingsOverlay', 'settingsOpen');
 }
 
 function closeSettings() {
-  document.getElementById('settingsOverlay').classList.remove('active');
+  closeSheet('settingsOverlay', 'settingsOpen');
+}
+
+// A sheet's backdrop only closes the sheet on a clean tap that starts and ends
+// on the backdrop. A drag that happens to finish out here, or a thumb brushing
+// past while scrolling the job card, used to close it too — and on the Edit
+// form that threw away whatever had been typed.
+let backdropDownAt = null;
+
+function backdropTap(e, close) {
+  if (e.target !== e.currentTarget) return;
+  const press = backdropDownAt;
+  backdropDownAt = null;
+  if (!press) {
+    // No pointerdown seen at all (keyboard activation): allow the close.
+    close();
+    return;
+  }
+  // The press has to have started on this same backdrop and barely moved.
+  // A touch that began inside the sheet and lifted out here is a stray drag,
+  // not a request to dismiss.
+  if (!press.onBackdrop || press.target !== e.currentTarget) return;
+  if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) return;
+  close();
+}
+
+function noteBackdropPress(target, x, y) {
+  const onBackdrop = !!target?.classList?.contains('modal-overlay');
+  backdropDownAt = { x, y, target, onBackdrop };
+}
+
+document.addEventListener('pointerdown', e => {
+  noteBackdropPress(e.target, e.clientX, e.clientY);
+}, true);
+
+// Older iOS Safari can fire touch events without pointer events; recording from
+// both is harmless because the coordinates are identical.
+document.addEventListener('touchstart', e => {
+  const t = e.touches && e.touches[0];
+  if (t) noteBackdropPress(e.target, t.clientX, t.clientY);
+}, { capture: true, passive: true });
+
+// While a sheet is open the board behind must not move. overflow:hidden alone
+// does not stop a phone from scrolling the page, so the body is pinned at its
+// current offset and put back on close.
+const scrollLock = { depth: 0, y: 0 };
+
+// Open/close tracking for the four sheets, which can stack (a confirm opens on
+// top of the job card). Only the first open and the last close touch the page.
+const sheetOpen = {};
+
+function openSheet(id, flag) {
+  document.getElementById(id).classList.add('active');
+  if (!sheetOpen[flag]) {
+    sheetOpen[flag] = true;
+    lockPageScroll();
+  }
+}
+
+function closeSheet(id, flag) {
+  document.getElementById(id).classList.remove('active');
+  if (sheetOpen[flag]) {
+    sheetOpen[flag] = false;
+    unlockPageScroll();
+  }
+}
+
+function lockPageScroll() {
+  if (scrollLock.depth === 0) {
+    scrollLock.y = window.scrollY || window.pageYOffset || 0;
+    const b = document.body.style;
+    b.position = 'fixed';
+    b.top = -scrollLock.y + 'px';
+    b.left = '0';
+    b.right = '0';
+    b.width = '100%';
+  }
+  scrollLock.depth++;
+}
+
+function unlockPageScroll() {
+  scrollLock.depth = Math.max(0, scrollLock.depth - 1);
+  if (scrollLock.depth > 0) return;
+  const b = document.body.style;
+  b.position = '';
+  b.top = '';
+  b.left = '';
+  b.right = '';
+  b.width = '';
+  window.scrollTo(0, scrollLock.y);
 }
 
 let confirmResolver = null;
@@ -1450,13 +1539,13 @@ function askConfirm({ title, body, ok, danger }) {
   const okBtn = document.getElementById('confirmOk');
   okBtn.textContent = ok || 'OK';
   okBtn.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
-  document.getElementById('confirmOverlay').classList.add('active');
+  openSheet('confirmOverlay', 'confirmOpen');
   document.getElementById('confirmCancel').focus();
   return new Promise(resolve => { confirmResolver = resolve; });
 }
 
 function closeConfirm(ok) {
-  document.getElementById('confirmOverlay').classList.remove('active');
+  closeSheet('confirmOverlay', 'confirmOpen');
   const resolve = confirmResolver;
   confirmResolver = null;
   if (resolve) resolve(!!ok);
@@ -1841,11 +1930,11 @@ function openJobReport(id, fromArchive) {
   reportJobId = id;
   reportFromArchive = !!fromArchive;
   paintJobReport();
-  document.getElementById('reportOverlay').classList.add('active');
+  openSheet('reportOverlay', 'reportOpen');
 }
 
 function closeJobReport() {
-  document.getElementById('reportOverlay').classList.remove('active');
+  closeSheet('reportOverlay', 'reportOpen');
   reportJobId = null;
   reportFromArchive = false;
 }
@@ -2088,8 +2177,9 @@ function openModal(editId = null, fromArchive = false) {
   closeJobReport();
   editingId = editId;
   editingFromArchive = !!editId && !!fromArchive;
+  formBaseline = null;
   document.getElementById('modalTitle').textContent = editId ? 'Edit Job' : 'New Job';
-  document.getElementById('modalOverlay').classList.add('active');
+  openSheet('modalOverlay', 'modalOpen');
   document.getElementById('jobForm').reset();
   cancelAddressSearch();
   formWho = [];
@@ -2117,13 +2207,58 @@ function openModal(editId = null, fromArchive = false) {
       toggleFormMore(true);
     }
   }
+  // Taken last, once every field holds its opening value, so "unchanged" means
+  // unchanged rather than "the prefill got counted as typing".
+  formBaseline = formSnapshot();
 }
 
 function closeModal() {
   cancelAddressSearch();
-  document.getElementById('modalOverlay').classList.remove('active');
+  closeSheet('modalOverlay', 'modalOpen');
   editingId = null;
   editingFromArchive = false;
+  formBaseline = null;
+}
+
+// Cancel and the backdrop both come through here so edits aren't lost by a
+// stray tap. Saving calls closeModal() directly, so it never asks.
+let formBaseline = null;
+
+function requestCloseModal() {
+  if (!formHasChanges()) {
+    closeModal();
+    return;
+  }
+  askConfirm({
+    title: 'Throw away your changes?',
+    body: 'This job has edits that were never saved.',
+    ok: 'Throw away',
+    danger: true
+  }).then(ok => {
+    if (ok) closeModal();
+  });
+}
+
+// Compared against the values the form opened with, so deleting a character
+// and typing it back doesn't count as a change worth warning about.
+function formSnapshot() {
+  const val = id => (document.getElementById(id)?.value || '').trim();
+  return JSON.stringify({
+    name: val('custName'),
+    phone: val('custPhone'),
+    vehicle: val('custVehicle'),
+    address: val('jobAddress'),
+    when: document.getElementById('jobWhen')?.value || '',
+    desc: val('jobDesc'),
+    notes: val('jobNotes'),
+    price: document.getElementById('jobPrice')?.value || '',
+    urgent: !!document.getElementById('jobUrgent')?.checked,
+    who: serializeAssigned(formWho)
+  });
+}
+
+function formHasChanges() {
+  return formBaseline != null && formSnapshot() !== formBaseline;
 }
 
 function saveJob(e) {
