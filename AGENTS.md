@@ -2,7 +2,7 @@
 
 ## Cursor Cloud specific instructions
 
-**Product focus:** Prefer **ShopFlow** unless the user asks about TradePro. ShopFlow is a **2-person mobile mechanic** job board for **Antonio & Anthony** (not a multi-tech shop floor). Tabs: Jobs / Truck / Done. No Crew tab.
+**Product focus:** Prefer **ShopFlow** unless the user asks about TradePro. ShopFlow is a **2-person mobile mechanic** job board for **Antonio & Anthony** (not a multi-tech shop floor). Tabs: Jobs / History. No Tools tab. No Crew tab.
 
 **Live hosting:** GitHub Pages from `main` → `https://2xywzwvwvq-a11y.github.io/Shopflow-/shopflow.html` (root `/` redirects via `index.html`). Phone home-screen icons keep working after updates as long as this URL stays the same.
 
@@ -37,5 +37,5 @@ None exist in this repository. Manual browser checks are the verification path.
 
 ### Hello-world checks
 
-- **ShopFlow:** create a job with address/when/who (Antonio or Anthony)/status; cycle status; Complete → Done; Restore without duplicating; Truck checklist Reset.
+- **ShopFlow:** create a job with address/when/who (Antonio or Anthony)/price; day grouping and the price ladder need a look; Complete → History with Undo; Restore without duplicating; mark paid from the report and watch the weekly total on History change.
 - **TradePro:** BUY market order (click a quote row to set symbol, set qty, Place Buy Order); confirm position + funds change.
