@@ -35,6 +35,27 @@ Then open `/TradePro.html`. Alternatively use a static server that sets HTML con
 
 None exist in this repository. Manual browser checks are the verification path.
 
+### Versions
+
+The number in Settings comes from `<meta name="shopflow-version">` in
+`shopflow.html`. **Bump it by hand when a deploy ships a visible change**, and
+add the row here so the numbering stays honest.
+
+| Version | What shipped |
+|---------|--------------|
+| v1.0 | Shared board with email sign-in; both phones see the same jobs |
+| v1.1 | Job cards: price, Call and Text, delete mistaken jobs, per-job details |
+| v1.2 | Quieter board, + Job in the header, full-bleed S home-screen icon |
+| v1.3 | Assign both techs to one job; Call/Maps split onto the card |
+| v1.4 | Tap a compact card to open the full report; price in Details |
+| v1.5 | One schedule list; Complete confirms first; finished jobs in History |
+| v1.6 | Board grouped by day with no per-day counts |
+| v1.7 | Paid tracking, weekly totals, week arrows in History, Check for update |
+| v1.8 | Version number in Settings instead of a date stamp |
+
+`<meta name="shopflow-build">` stays as a date stamp. It decides whether a newer
+deploy exists; the `shopflow-version` number is what people read.
+
 ### Hello-world checks
 
 - **ShopFlow:** create a job with address/when/who (Antonio or Anthony)/price; day grouping and the price ladder need a look; Complete → History with Undo; Restore without duplicating; mark paid from the report and watch the weekly total on History change.

@@ -7,7 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
-<meta name="shopflow-build" content="2026-12-05.3">
+<meta name="shopflow-build" content="2026-12-05.4">
+<meta name="shopflow-version" content="v1.8">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -590,7 +591,7 @@ try {
       </div>
     </div>
     <div class="settings-row" style="border-top:1px solid var(--border)">
-      <span class="settings-label">Update</span>
+      <span class="settings-label">Version</span>
       <span class="build-stamp" id="buildStamp">—</span>
     </div>
     <p class="sync-status-line" id="updateHint">Checks for a newer version.</p>
@@ -2315,11 +2316,26 @@ function currentBuildStamp() {
   return (meta && meta.getAttribute('content')) || 'unknown';
 }
 
+// The number the user sees. Bump this by hand on every deploy that ships a
+// visible change; the date stamp stays as the tie-breaker for updates.
+function currentVersion() {
+  const meta = document.querySelector('meta[name="shopflow-version"]');
+  return (meta && meta.getAttribute('content')) || 'unknown';
+}
+
 function paintBuildStamp() {
   const el = document.getElementById('buildStamp');
   if (!el) return;
-  const mine = currentBuildStamp();
-  el.textContent = latestBuild && latestBuild !== mine ? mine + ' (newer ready)' : mine;
+  const mine = currentVersion();
+  el.textContent = latestBuild && latestBuild !== currentBuildStamp() ? mine + ' — update ready' : mine;
+}
+
+// Reads both stamps out of the deployed page. The date stamp decides whether
+// an update exists; the version number is what gets shown to the user.
+function deployedInfo(html) {
+  const b = html.match(/name="shopflow-build"\s+content="([^"]+)"/);
+  const v = html.match(/name="shopflow-version"\s+content="([^"]+)"/);
+  return { build: b ? b[1] : null, version: v ? v[1] : null };
 }
 
 // Compares this page's build stamp to the deployed one in the background, so
@@ -2330,12 +2346,12 @@ async function checkBuildStamp() {
   try {
     const res = await fetch('shopflow.html?u=' + Date.now(), { cache: 'no-store' });
     const html = await res.text();
-    const m = html.match(/name="shopflow-build"\s+content="([^"]+)"/);
-    if (!m) return;
-    latestBuild = m[1];
+    const remote = deployedInfo(html);
+    if (!remote.build) return;
+    latestBuild = remote.build;
     paintBuildStamp();
     if (latestBuild !== currentBuildStamp()) {
-      setUpdateHint('A newer version is ready.');
+      setUpdateHint('Version ' + (remote.version || 'newer') + ' is ready.');
     }
   } catch (e) {}
 }
@@ -2366,11 +2382,10 @@ async function forceUpdate() {
     // Fetch the page straight past any HTTP cache and compare build stamps.
     const res = await fetch('shopflow.html?u=' + Date.now(), { cache: 'reload' });
     const html = await res.text();
-    const m = html.match(/name="shopflow-build"\s+content="([^"]+)"/);
-    const remote = m ? m[1] : null;
+    const remote = deployedInfo(html);
     const mine = currentBuildStamp();
-    if (remote && remote === mine) {
-      setUpdateHint('Already on the newest version.', 'live');
+    if (remote.build && remote.build === mine) {
+      setUpdateHint('On the newest version · ' + currentVersion(), 'live');
       if (btn) btn.disabled = false;
       return;
     }
