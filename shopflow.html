@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
-<meta name="shopflow-build" content="2026-12-05.8">
-<meta name="shopflow-version" content="v2.2">
+<meta name="shopflow-build" content="2026-12-05.9">
+<meta name="shopflow-version" content="v2.3">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -541,6 +541,10 @@ try {
       <div class="form-group">
         <label class="form-label" for="jobPrice">Price</label>
         <select class="form-select" id="jobPrice"></select>
+      </div>
+      <div class="form-group" id="paidOnGroup" hidden>
+        <label class="form-label" for="jobPaidOn">Paid on</label>
+        <input type="date" class="form-input" id="jobPaidOn">
       </div>
       <button type="button" class="more-toggle" id="moreToggle" onclick="toggleFormMore()">More</button>
       <div class="form-more" id="formMore">
@@ -1903,6 +1907,34 @@ function paidWhen(job) {
   return ' · ' + new Date(job.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+// A date input wants yyyy-mm-dd in local time, while the stored value is a
+// timestamp. Reading it back at midday keeps a timezone shift from landing the
+// date on the day before.
+function isoDateOf(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+function tsFromIsoDate(iso) {
+  if (!iso) return null;
+  const parts = String(iso).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(n => !isFinite(n))) return null;
+  const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0, 0);
+  return isNaN(d.getTime()) ? null : d.getTime();
+}
+
+// The card sits under a header for the day the job was finished, so a bare
+// "Paid" read as if the money had arrived that same day. Showing the date
+// keeps the two apart when they differ.
+function paidMark(job) {
+  if (!job.paid) return '';
+  const when = job.paidAt
+    ? new Date(job.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    : '';
+  return `<span class="paid-mark">Paid${when ? ' ' + esc(when) : ''}</span>`;
+}
+
 // Monday-start, Friday-end week. Saturday and Sunday are outside it by design.
 function startOfWeek(ts) {
   const d = new Date(ts);
@@ -2127,7 +2159,7 @@ function renderArchive() {
             <div class="card-identity">${esc(identity || job.desc)}</div>
             ${cardPriceHtml(job)}
           </div>
-          ${(who || job.paid) ? `<div class="card-sub">${who ? `<span class="who">${esc(who)}</span>` : ''}${job.paid ? '<span class="paid-mark">Paid</span>' : ''}</div>` : ''}
+          ${(who || job.paid) ? `<div class="card-sub">${who ? `<span class="who">${esc(who)}</span>` : ''}${paidMark(job)}</div>` : ''}
         </div>`;
     }).join('');
   }).join('');
@@ -2201,6 +2233,15 @@ function openModal(editId = null, fromArchive = false) {
     document.getElementById('jobNotes').value = job.notes || '';
     paintPriceSelect(job.price);
     document.getElementById('jobUrgent').checked = job.priority === 'urgent';
+    // Only jobs already marked paid can have their pay date changed, and it
+    // opens on the real date so the common case needs no touching.
+    const paidGroup = document.getElementById('paidOnGroup');
+    const paidInput = document.getElementById('jobPaidOn');
+    if (paidGroup && paidInput) {
+      const showPaid = job.paid === true;
+      paidGroup.hidden = !showPaid;
+      paidInput.value = showPaid && job.paidAt ? isoDateOf(job.paidAt) : '';
+    }
     formWho = parseAssigned(job.assignedTo);
     paintFormWho();
     if (job.notes || job.priority === 'urgent') {
@@ -2252,6 +2293,9 @@ function formSnapshot() {
     desc: val('jobDesc'),
     notes: val('jobNotes'),
     price: document.getElementById('jobPrice')?.value || '',
+    paidOn: document.getElementById('paidOnGroup')?.hidden === false
+      ? (document.getElementById('jobPaidOn')?.value || '')
+      : '',
     urgent: !!document.getElementById('jobUrgent')?.checked,
     who: serializeAssigned(formWho)
   });
@@ -2259,6 +2303,22 @@ function formSnapshot() {
 
 function formHasChanges() {
   return formBaseline != null && formSnapshot() !== formBaseline;
+}
+
+// Keeps the time of day when only the date was touched, so "Paid · Dec 5"
+// doesn't become a different moment just because it was corrected.
+function paidAtForSave(existing) {
+  if (!existing || existing.paid !== true) return existing?.paidAt || null;
+  const group = document.getElementById('paidOnGroup');
+  const input = document.getElementById('jobPaidOn');
+  if (!group || group.hidden || !input) return existing.paidAt || null;
+  const picked = tsFromIsoDate(input.value);
+  if (picked == null) return existing.paidAt || null;
+  const old = existing.paidAt ? new Date(existing.paidAt) : null;
+  if (!old) return picked;
+  const d = new Date(picked);
+  d.setHours(old.getHours(), old.getMinutes(), old.getSeconds(), old.getMilliseconds());
+  return d.getTime();
 }
 
 function saveJob(e) {
@@ -2279,9 +2339,10 @@ function saveJob(e) {
     assignedTo: serializeAssigned(formWho),
     notes: document.getElementById('jobNotes').value.trim(),
     price: document.getElementById('jobPrice').value,
-    // Preserve collection state across an edit; it's not a form field.
+    // Collection state is preserved across an edit; only an already-paid job's
+    // date can be corrected, and only when the field is actually showing.
     paid: existing?.paid === true,
-    paidAt: existing?.paidAt || null,
+    paidAt: paidAtForSave(existing),
     createdAt: existing?.createdAt || Date.now(),
     // Keeping completedAt is what leaves an edited History job in History.
     completedAt: existing?.completedAt || null
