@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ShopFlow - Demo Data</title>
+<style>
+  :root {
+    --bg: #12110f; --surface: #1c1a17; --surface-2: #262320;
+    --border: #35312c; --text: #f2ede4; --text-dim: #a49c8e;
+    --accent: #f2b024; --urgent: #e05a4b;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg); color: var(--text); font-weight: 500;
+    padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+    max-width: 560px; margin: 0 auto; line-height: 1.45;
+  }
+  h1 { font-size: 20px; letter-spacing: -0.02em; margin-bottom: 6px; }
+  p { font-size: 14px; color: var(--text-dim); margin-bottom: 14px; }
+  .warn {
+    border: 1px solid var(--urgent); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 16px; font-size: 13px;
+    color: var(--text); background: rgba(224, 90, 75, 0.08);
+  }
+  .warn strong { color: var(--urgent); }
+  .ok {
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 16px; font-size: 13px;
+    background: var(--surface);
+  }
+  button, .linkbtn {
+    width: 100%; min-height: 48px; border-radius: 10px; border: none;
+    font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    text-decoration: none; margin-bottom: 10px;
+  }
+  .primary { background: var(--accent); color: #1a1406; }
+  .ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .danger { background: transparent; color: var(--urgent); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .list {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 6px 0; margin-bottom: 16px;
+  }
+  .row {
+    display: flex; justify-content: space-between; gap: 12px;
+    padding: 9px 14px; font-size: 13px;
+  }
+  .row + .row { border-top: 1px solid var(--border); }
+  .row .name { color: var(--text); }
+  .row .meta { color: var(--text-dim); text-align: right; white-space: nowrap; }
+  .count { font-size: 13px; color: var(--text-dim); margin-bottom: 16px; text-align: center; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); margin: 20px 0 8px; }
+</style>
+</head>
+<body>
+
+<h1>Demo data</h1>
+<p>Fills this browser with fake customers and finished jobs so you can try the History search. Tap Clear all my data when you're done.</p>
+
+<div id="safety"></div>
+
+<button type="button" class="primary" id="seedBtn" onclick="seed()">Load fake jobs</button>
+<button type="button" class="ghost" onclick="clearAll()">Clear all my data</button>
+<a class="linkbtn ghost" href="shopflow.html">Open ShopFlow</a>
+
+<div class="count" id="count"></div>
+
+<h2>What gets loaded</h2>
+<div class="list" id="roster"></div>
+
+<p style="font-size:12px">Deliberately included: two spellings of Mike Johnson and a job with no price, so you can see how search handles them.</p>
+
+<script>
+const SYNC_LS = 'shopflow_sync';
+const DATA_LS = 'shopflow_data';
+const BOARD_ID = 'antonio-anthony';
+
+const DAY = 86400000;
+
+// daysAgo = when the work was finished. paidDaysAgo = when the money came in,
+// left null for jobs still owed.
+const CUSTOMERS = [
+  { name: 'Mike Johnson',    phone: '5865550142', vehicle: 'corvette zr1',    desc: 'brake pads and rotors', price: 480, daysAgo: 2,  paidDaysAgo: 2 },
+  { name: 'Mike Johnson',    phone: '5865550142', vehicle: 'corvette zr1',    desc: 'oil change',            price: 95,  daysAgo: 16, paidDaysAgo: 9 },
+  { name: 'mike johnson',    phone: '5865550142', vehicle: 'f150',            desc: 'front brake job',       price: 320, daysAgo: 45, paidDaysAgo: null },
+  { name: 'Iris Higier',     phone: '3135550198', vehicle: 'ferrari purosangue', desc: 'tire rotation',      price: 150, daysAgo: 5,  paidDaysAgo: 5 },
+  { name: 'Iris Higier',     phone: '3135550198', vehicle: 'ferrari purosangue', desc: 'alignment',          price: 220, daysAgo: 38, paidDaysAgo: 30 },
+  { name: 'Tom Reyes',       phone: '2485550177', vehicle: 'civic',           desc: 'starter replacement',   price: 640, daysAgo: 9,  paidDaysAgo: null },
+  { name: 'Dana Whitfield',  phone: '7345550163', vehicle: 'silverado',       desc: 'transmission fluid',    price: 210, daysAgo: 1,  paidDaysAgo: 1 },
+  { name: 'Dana Whitfield',  phone: '7345550163', vehicle: 'silverado',       desc: 'rear wheel bearing',    price: 550, daysAgo: 24, paidDaysAgo: 24 },
+  { name: 'Dana Whitfield',  phone: '7345550163', vehicle: 'silverado',       desc: 'differential service',  price: 290, daysAgo: 61, paidDaysAgo: 55 },
+  { name: 'Ray Castellanos', phone: '8105550119', vehicle: 'camry',           desc: 'check engine light',    price: 120, daysAgo: 12, paidDaysAgo: null },
+  { name: 'Priya Raman',     phone: '9475550121', vehicle: 'model 3',         desc: 'brake fluid flush',     price: 175, daysAgo: 20, paidDaysAgo: 14 },
+  { name: 'Walt Kowalski',   phone: '5865550188', vehicle: 'gran torino',     desc: 'carburetor rebuild',    price: 890, daysAgo: 33, paidDaysAgo: 33 },
+  { name: 'Jess Okafor',     phone: '3135550155', vehicle: 'wrangler',        desc: 'shocks and struts',     price: 760, daysAgo: 4,  paidDaysAgo: 4 },
+  { name: 'Jess Okafor',     phone: '3135550155', vehicle: 'wrangler',        desc: 'oil change',            price: 85,  daysAgo: 70, paidDaysAgo: 68 },
+  { name: 'Ben Ngo',         phone: '2485550134', vehicle: 'elantra',         desc: 'spark plugs',           price: 260, daysAgo: 7,  paidDaysAgo: null },
+  { name: 'Sofia Delgado',   phone: '7345550146', vehicle: 'rav4',            desc: 'brake pads',            price: 300, daysAgo: 15, paidDaysAgo: 15 },
+  { name: 'Sofia Delgado',   phone: '7345550146', vehicle: 'rav4',            desc: 'battery replacement',   price: 240, daysAgo: 52, paidDaysAgo: 50 },
+  { name: 'Gerald Boyd',     phone: '',           vehicle: 'ranger',          desc: 'u-joint',               price: null, daysAgo: 11, paidDaysAgo: null }
+];
+
+const TECHS = ['antonio', 'anthony'];
+
+function buildJobs() {
+  const now = Date.now();
+  return CUSTOMERS.map((c, i) => {
+    const completed = now - c.daysAgo * DAY;
+    const paid = c.paidDaysAgo != null;
+    return {
+      id: 'demo' + String(i).padStart(3, '0'),
+      customer: c.name,
+      phone: c.phone,
+      vehicle: c.vehicle,
+      address: '1 Demo St, Warren, MI',
+      when: '',
+      desc: c.desc,
+      priority: 'normal',
+      assignedTo: TECHS[i % 2],
+      notes: '',
+      price: c.price,
+      paid,
+      paidAt: paid ? now - c.paidDaysAgo * DAY : null,
+      createdAt: completed - DAY,
+      completedAt: completed
+    };
+  });
+}
+
+function joined() {
+  try {
+    const prefs = JSON.parse(localStorage.getItem(SYNC_LS) || '{}');
+    return prefs.joinedBoard === BOARD_ID;
+  } catch (e) {
+    return false;
+  }
+}
+
+function paintSafety() {
+  const box = document.getElementById('safety');
+  const btn = document.getElementById('seedBtn');
+  // Refuse to seed a browser that is already on the shared board. Seeded jobs
+  // live in shopflow_data, and if this phone signs in the app folds its local
+  // jobs into the board on first connect -- so fake customers would reach the
+  // real phones. The button is disabled rather than warned about, because a
+  // warning you can click past is not a guard.
+  btn.disabled = joined();
+  if (joined()) {
+    box.className = 'warn';
+    box.innerHTML = '<strong>Blocked:</strong> this browser has a shared-board flag saved. ' +
+      'Demo jobs would sync to both phones, so loading is turned off here. ' +
+      'Use a private window, or sign out and clear site data first.';
+  } else {
+    box.className = 'ok';
+    box.textContent = 'Demo data stays in this browser. Clear it any time from this page.';
+  }
+}
+
+function paintRoster() {
+  const jobs = buildJobs();
+  document.getElementById('roster').innerHTML = jobs.map(j => {
+    const done = new Date(j.completedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const money = j.price == null ? 'unpriced' : '$' + j.price;
+    return '<div class="row"><span class="name">' + j.customer + ' · ' + j.vehicle +
+      '</span><span class="meta">' + done + ' · ' + money + (j.paid ? ' · paid' : '') + '</span></div>';
+  }).join('');
+  document.getElementById('count').textContent = jobs.length + ' jobs · ' +
+    new Set(jobs.map(j => j.customer.toLowerCase())).size + ' distinct names';
+}
+
+function seed() {
+  // Same guard as the button, checked again here: the flag can be written by
+  // another tab after this page loaded, and the button state would be stale.
+  if (joined()) {
+    paintSafety();
+    return;
+  }
+  const jobs = buildJobs();
+  let existing = { version: 15, jobs: [], archive: [], theme: 'dark' };
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DATA_LS) || 'null');
+    if (parsed && typeof parsed === 'object') existing = parsed;
+  } catch (e) {}
+  const keptArchive = (existing.archive || []).filter(j => !String(j.id || '').startsWith('demo'));
+  const keptJobs = (existing.jobs || []).filter(j => !String(j.id || '').startsWith('demo'));
+  const next = {
+    version: 15,
+    jobs: keptJobs,
+    archive: keptArchive.concat(jobs),
+    theme: existing.theme === 'light' ? 'light' : 'dark'
+  };
+  // Written straight to storage: the shopflow page normalizes and loads it on
+  // open, and no cloud write is queued because nothing here calls saveData.
+  localStorage.setItem(DATA_LS, JSON.stringify(next));
+  document.getElementById('safety').className = 'ok';
+  document.getElementById('safety').textContent =
+    jobs.length + ' fake jobs loaded. Open ShopFlow, tap History, and search a name.';
+}
+
+function clearAll() {
+  const ok = window.confirm('Remove all ShopFlow jobs from this browser? This cannot be undone here.');
+  if (!ok) return;
+  localStorage.removeItem(DATA_LS);
+  document.getElementById('safety').className = 'ok';
+  document.getElementById('safety').textContent = 'Cleared. This browser now holds no jobs.';
+}
+
+paintSafety();
+paintRoster();
+</script>
+</body>
+</html>
