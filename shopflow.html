@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
-<meta name="shopflow-build" content="2026-12-06.4">
-<meta name="shopflow-version" content="v2.7">
+<meta name="shopflow-build" content="2026-12-06.5">
+<meta name="shopflow-version" content="v2.8">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -18,6 +18,9 @@
 try {
   var _sfTheme = JSON.parse(localStorage.getItem('shopflow_data') || '{}').theme;
   if (_sfTheme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+  // December only: CSS hangs the Santa hat on the logo off this attribute, so
+  // it turns itself off on Jan 1 without a deploy.
+  if (new Date().getMonth() === 11) document.documentElement.setAttribute('data-season', 'holiday');
 } catch (e) {}
 </script>
 <style>
@@ -84,6 +87,25 @@ try {
     font-size:17px; font-weight:600; letter-spacing:-0.03em; line-height:1;
   }
   .logo img { width:22px; height:22px; border-radius:6px; }
+  /* The hat is its own svg layered over the 22px icon, 1 unit = 1 icon px so the
+     numbers below line up with the bitmap: the orange circle runs 20..159 of
+     180, i.e. radius 8.5px centred at x=10.94 with the arc peaking at y=2.4.
+     The brim is centred at x=12 -- a little right of that centreline, as asked
+     -- and the crown tips further right with the pom clearing the circle. */
+  .logo-mark { position:relative; display:inline-flex; flex:none; width:22px; height:22px; }
+  .logo-mark img { display:block; }
+  /* 1 svg unit = 1 icon px, and the viewBox is the same 26x16 as the box, so
+     nothing letterboxes. It starts at -2,-6 so the crown and pom can spill up
+     into the header's 8px of top padding and out past the icon's right edge. */
+  .logo-hat {
+    display:none; position:absolute; pointer-events:none;
+    width:26px; height:16px; left:-2px; top:-6px; overflow:visible;
+    /* Pivoted 17deg clockwise about the brim (icon x=12.2, y=4.35, which is
+       14.2/26 across and 10.35/16 down this box) so the crown tips further
+       right without the brim sliding off the arc. */
+    transform: rotate(17deg); transform-origin: 54.6% 64.7%;
+  }
+  [data-season="holiday"] .logo-hat { display:block; }
   .header-right { display:flex; align-items:center; gap:8px; position:relative; }
   .text-btn {
     background: var(--accent); border:none; color:#1a1406;
@@ -487,7 +509,7 @@ try {
 
 <div class="header">
   <div class="header-top">
-    <div class="logo"><img src="shopflow-icon.png" alt="">ShopFlow</div>
+    <div class="logo"><span class="logo-mark"><img src="shopflow-icon.png" alt=""><svg class="logo-hat" viewBox="-2 -6 26 16" aria-hidden="true" focusable="false"><g transform="rotate(-8 12.2 4.35)"><path fill="#c0392b" d="M7.2 4.3C7.55 1.05 10.2-1.35 13.1-1.5c2.75-.14 5.5 1.35 7.5 3.6-1.1 1.85-3.15 2.6-5.35 2.5-2.7-.13-5.7-.05-8.05-.3Z"/><circle fill="#f6f6f4" cx="21.05" cy="1.85" r="1.7"/></g><path fill="none" stroke="#f6f6f4" stroke-width="3" stroke-linecap="round" d="M8.5 4.7 15.9 4"/></svg></span>ShopFlow</div>
     <div class="header-right">
       <div class="sync-pill" id="syncPill" hidden>On phone</div>
       <button class="text-btn" id="newJobBtn" type="button" onclick="openModal()">+ Job</button>
