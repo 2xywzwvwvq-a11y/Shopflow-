@@ -61,7 +61,6 @@ add the row here so the numbering stays honest.
 | v2.5 | An "Already finished?" date on New Job files a past job into History on the day it was done |
 | v2.6 | A History job's finished date can be corrected, and it moves to the right week |
 | v2.7 | "Paid on" on New Job adds backfilled work as already collected, in one save |
-| v2.8 | A Santa hat on the logo for December, which removes itself after New Year |
 
 `<meta name="shopflow-build">` stays as a date stamp. It decides whether a newer
 deploy exists; the `shopflow-version` number is what people read.
