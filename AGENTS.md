@@ -58,6 +58,7 @@ add the row here so the numbering stays honest.
 | v2.2 | Cancel and the backdrop ask before throwing away an unsaved job edit |
 | v2.3 | History cards say which day the money came in, and a paid job's date can be corrected |
 | v2.4 | Search History by customer or vehicle to see every job and a total, across all weeks |
+| v2.5 | An "Already finished?" date on New Job files a past job into History on the day it was done |
 
 `<meta name="shopflow-build">` stays as a date stamp. It decides whether a newer
 deploy exists; the `shopflow-version` number is what people read.

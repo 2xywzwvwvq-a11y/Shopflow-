@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
-<meta name="shopflow-build" content="2026-12-06.1">
-<meta name="shopflow-version" content="v2.4">
+<meta name="shopflow-build" content="2026-12-06.2">
+<meta name="shopflow-version" content="v2.5">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -574,6 +574,10 @@ try {
       <button type="button" class="more-toggle" id="moreToggle" onclick="toggleFormMore()">More</button>
       <div class="form-more" id="formMore">
         <label class="check-row"><input type="checkbox" id="jobUrgent"> Mark urgent</label>
+        <div class="form-group" id="finishedOnGroup">
+          <label class="form-label" for="jobFinishedOn">Already finished?</label>
+          <input type="date" class="form-input" id="jobFinishedOn">
+        </div>
         <div class="form-group">
           <label class="form-label" for="jobNotes">Notes</label>
           <textarea class="form-textarea" id="jobNotes" placeholder="Park in driveway, dog in yard..."></textarea>
@@ -2358,6 +2362,14 @@ function openModal(editId = null, fromArchive = false) {
       toggleFormMore(true);
     }
   }
+  // "Already finished?" only makes sense for a brand-new entry; an existing job
+  // already has its completion date, and that isn't editable.
+  const finishedGroup = document.getElementById('finishedOnGroup');
+  const finishedInput = document.getElementById('jobFinishedOn');
+  if (finishedGroup && finishedInput) {
+    finishedGroup.hidden = !!editId;
+    finishedInput.value = '';
+  }
   // Taken last, once every field holds its opening value, so "unchanged" means
   // unchanged rather than "the prefill got counted as typing".
   formBaseline = formSnapshot();
@@ -2406,6 +2418,9 @@ function formSnapshot() {
     paidOn: document.getElementById('paidOnGroup')?.hidden === false
       ? (document.getElementById('jobPaidOn')?.value || '')
       : '',
+    finishedOn: document.getElementById('finishedOnGroup')?.hidden === false
+      ? (document.getElementById('jobFinishedOn')?.value || '')
+      : '',
     urgent: !!document.getElementById('jobUrgent')?.checked,
     who: serializeAssigned(formWho)
   });
@@ -2437,6 +2452,15 @@ function saveJob(e) {
   const existing = editingId ? list.find(j => j.id === editingId) : null;
   const priority = document.getElementById('jobUrgent').checked ? 'urgent' : 'normal';
 
+  // Backfilling a job done months ago: the date given is when the work
+  // finished, so it files into that week straight away instead of landing in
+  // History stamped today. Editing an existing History job keeps its own date.
+  const finishedPick = (() => {
+    const group = document.getElementById('finishedOnGroup');
+    if (!group || group.hidden) return null;
+    return tsFromIsoDate(document.getElementById('jobFinishedOn')?.value);
+  })();
+
   const job = normalizeJob({
     id: editingId || newJobId(),
     customer: document.getElementById('custName').value.trim(),
@@ -2455,24 +2479,33 @@ function saveJob(e) {
     paidAt: paidAtForSave(existing),
     createdAt: existing?.createdAt || Date.now(),
     // Keeping completedAt is what leaves an edited History job in History.
-    completedAt: existing?.completedAt || null
+    completedAt: existing?.completedAt || finishedPick
   });
 
-  if (editingId) {
-    const idx = list.findIndex(j => j.id === editingId);
-    if (idx >= 0) list[idx] = job;
-  } else {
-    data.jobs.push(job);
-  }
+  // The date decides which list the job belongs in, so moving between them is
+  // handled here rather than assumed.
+  const goesToArchive = !!job.completedAt;
+  const wasInArchive = editingFromArchive;
 
+  if (editingId) {
+    const fromList = wasInArchive ? data.archive : data.jobs;
+    const idx = fromList.findIndex(j => j.id === editingId);
+    if (idx >= 0) fromList.splice(idx, 1);
+  }
+  if (goesToArchive) data.archive.push(job);
+  else data.jobs.push(job);
+
+  // Touch both paths: the id may have just moved between jobs and archive.
+  saveData({ jobs: job.id, archive: job.id });
   const savedId = job.id;
   const wasEdit = !!editingId;
-  const fromArchive = editingFromArchive;
-  saveData(fromArchive ? { archive: savedId } : { jobs: savedId });
   closeModal();
   renderAll();
-  showToast(wasEdit ? 'Job updated' : 'Job added');
-  if (wasEdit) openJobReport(savedId, fromArchive);
+  // For a backfilled job the date decides the message, so there's no doubt
+  // about which list it went to.
+  const msg = wasEdit ? 'Job updated' : (goesToArchive ? 'Job added to History' : 'Job added');
+  showToast(msg);
+  if (wasEdit) openJobReport(savedId, goesToArchive);
 }
 
 function editJob(id, fromArchive = false) {
