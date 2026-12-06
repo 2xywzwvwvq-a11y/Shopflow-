@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
-<meta name="shopflow-build" content="2026-12-06.2">
-<meta name="shopflow-version" content="v2.5">
+<meta name="shopflow-build" content="2026-12-06.4">
+<meta name="shopflow-version" content="v2.7">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -567,16 +567,16 @@ try {
         <label class="form-label" for="jobPrice">Price</label>
         <select class="form-select" id="jobPrice"></select>
       </div>
-      <div class="form-group" id="paidOnGroup" hidden>
-        <label class="form-label" for="jobPaidOn">Paid on</label>
-        <input type="date" class="form-input" id="jobPaidOn">
-      </div>
       <button type="button" class="more-toggle" id="moreToggle" onclick="toggleFormMore()">More</button>
       <div class="form-more" id="formMore">
         <label class="check-row"><input type="checkbox" id="jobUrgent"> Mark urgent</label>
         <div class="form-group" id="finishedOnGroup">
-          <label class="form-label" for="jobFinishedOn">Already finished?</label>
+          <label class="form-label" for="jobFinishedOn" id="finishedOnLabel">Already finished?</label>
           <input type="date" class="form-input" id="jobFinishedOn">
+        </div>
+        <div class="form-group" id="paidOnGroup" hidden>
+          <label class="form-label" for="jobPaidOn">Paid on</label>
+          <input type="date" class="form-input" id="jobPaidOn">
         </div>
         <div class="form-group">
           <label class="form-label" for="jobNotes">Notes</label>
@@ -2362,13 +2362,41 @@ function openModal(editId = null, fromArchive = false) {
       toggleFormMore(true);
     }
   }
-  // "Already finished?" only makes sense for a brand-new entry; an existing job
-  // already has its completion date, and that isn't editable.
+  // A brand-new entry can be backfilled with the day it was done; a History
+  // job can have that day corrected. A job on the board has no completion date
+  // to correct, so the field stays out of the way there.
   const finishedGroup = document.getElementById('finishedOnGroup');
   const finishedInput = document.getElementById('jobFinishedOn');
+  const creating = !editId;
+  const editingFinishedJob = !!editId && editingFromArchive;
+
+  // Payment can only be recorded here for a job that is already finished.
+  // Adding paid work that never finished would put money in a week with no
+  // job to explain it, so the two fields go together.
+  const paidGroup2 = document.getElementById('paidOnGroup');
+  const paidInput2 = document.getElementById('jobPaidOn');
+  if (paidGroup2 && paidInput2 && creating) {
+    // Hidden until a finished date is typed, then revealed by the listener.
+    paidGroup2.hidden = !finishedInput?.value;
+  }
+
   if (finishedGroup && finishedInput) {
-    finishedGroup.hidden = !!editId;
-    finishedInput.value = '';
+    finishedGroup.hidden = !editingFinishedJob && !!editId;
+    const label = document.getElementById('finishedOnLabel');
+    if (label) label.textContent = editingFinishedJob ? 'Finished on' : 'Already finished?';
+    if (editingFinishedJob) {
+      const current = data.archive.find(j => j.id === editId);
+      finishedInput.value = current && current.completedAt ? isoDateOf(current.completedAt) : '';
+    } else {
+      finishedInput.value = '';
+    }
+    // Typing a finished date on a new job is what reveals "Paid on".
+    finishedInput.oninput = () => {
+      if (!paidGroup2 || !paidInput2) return;
+      const has = !!finishedInput.value;
+      paidGroup2.hidden = !has;
+      if (!has) paidInput2.value = '';
+    };
   }
   // Taken last, once every field holds its opening value, so "unchanged" means
   // unchanged rather than "the prefill got counted as typing".
@@ -2439,9 +2467,15 @@ function paidAtForSave(existing) {
   if (!group || group.hidden || !input) return existing.paidAt || null;
   const picked = tsFromIsoDate(input.value);
   if (picked == null) return existing.paidAt || null;
-  const old = existing.paidAt ? new Date(existing.paidAt) : null;
-  if (!old) return picked;
-  const d = new Date(picked);
+  return withSameTimeOfDay(picked, existing.paidAt);
+}
+
+// A new day with the old clock time. Used wherever an edit can move a date
+// without meaning to move the moment.
+function withSameTimeOfDay(dayTs, originalTs) {
+  if (originalTs == null) return dayTs;
+  const old = new Date(originalTs);
+  const d = new Date(dayTs);
   d.setHours(old.getHours(), old.getMinutes(), old.getSeconds(), old.getMilliseconds());
   return d.getTime();
 }
@@ -2454,12 +2488,32 @@ function saveJob(e) {
 
   // Backfilling a job done months ago: the date given is when the work
   // finished, so it files into that week straight away instead of landing in
-  // History stamped today. Editing an existing History job keeps its own date.
+  // History stamped today.
   const finishedPick = (() => {
     const group = document.getElementById('finishedOnGroup');
     if (!group || group.hidden) return null;
     return tsFromIsoDate(document.getElementById('jobFinishedOn')?.value);
   })();
+
+  // Correcting a History job's date keeps its original time of day, so only
+  // moving the day can't silently shift the stamp to noon.
+  const completedAt = existing?.completedAt
+    ? (finishedPick == null ? existing.completedAt : withSameTimeOfDay(finishedPick, existing.completedAt))
+    : finishedPick;
+
+  // Backfilling already-paid work: the pay date typed here makes the job land
+  // collected. It only counts for a job that has a finished date, so money can
+  // never sit in a week with no job beside it.
+  const paidPick = (() => {
+    if (existing) return null;
+    const group = document.getElementById('paidOnGroup');
+    if (!group || group.hidden || !completedAt) return null;
+    return tsFromIsoDate(document.getElementById('jobPaidOn')?.value);
+  })();
+  const paid = existing ? existing.paid === true : paidPick != null;
+  const paidAt = existing
+    ? paidAtForSave(existing)
+    : (paidPick != null ? withSameTimeOfDay(paidPick, completedAt) : null);
 
   const job = normalizeJob({
     id: editingId || newJobId(),
@@ -2473,13 +2527,13 @@ function saveJob(e) {
     assignedTo: serializeAssigned(formWho),
     notes: document.getElementById('jobNotes').value.trim(),
     price: document.getElementById('jobPrice').value,
-    // Collection state is preserved across an edit; only an already-paid job's
-    // date can be corrected, and only when the field is actually showing.
-    paid: existing?.paid === true,
-    paidAt: paidAtForSave(existing),
+    // Collection state is preserved across an edit; a new job arrives paid
+    // only when a pay date was given alongside a finished date.
+    paid,
+    paidAt,
     createdAt: existing?.createdAt || Date.now(),
     // Keeping completedAt is what leaves an edited History job in History.
-    completedAt: existing?.completedAt || finishedPick
+    completedAt
   });
 
   // The date decides which list the job belongs in, so moving between them is
@@ -2503,7 +2557,9 @@ function saveJob(e) {
   renderAll();
   // For a backfilled job the date decides the message, so there's no doubt
   // about which list it went to.
-  const msg = wasEdit ? 'Job updated' : (goesToArchive ? 'Job added to History' : 'Job added');
+  const msg = wasEdit
+    ? 'Job updated'
+    : (goesToArchive ? (job.paid ? 'Paid job added to History' : 'Job added to History') : 'Job added');
   showToast(msg);
   if (wasEdit) openJobReport(savedId, goesToArchive);
 }
