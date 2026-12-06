@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
-<meta name="shopflow-build" content="2026-12-05.9">
-<meta name="shopflow-version" content="v2.3">
+<meta name="shopflow-build" content="2026-12-06.1">
+<meta name="shopflow-version" content="v2.4">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -388,6 +388,24 @@ try {
     cursor:pointer;
   }
   .week-now:active { background: var(--surface-2); }
+  .archive-search { position:relative; margin-bottom: 12px; }
+  .archive-search input {
+    width:100%; min-height:44px; padding: 11px 40px 11px 14px;
+    border-radius:10px; background: var(--surface);
+    border:1px solid var(--border); color: var(--text);
+    font: inherit; font-size:16px; font-weight:500; outline:none;
+    -webkit-appearance:none; appearance:none;
+  }
+  .archive-search input:focus { border-color: var(--accent); }
+  /* The native clear button sits under our own, so hide it. */
+  .archive-search input::-webkit-search-cancel-button { -webkit-appearance:none; display:none; }
+  .archive-search-clear {
+    position:absolute; top:50%; right:6px; transform: translateY(-50%);
+    width:32px; height:32px; border:none; border-radius:8px;
+    background:none; color: var(--text-dim);
+    font: inherit; font-size:18px; line-height:1; cursor:pointer;
+  }
+  .archive-search-clear:active { background: var(--surface-2); }
   .week-total {
     margin-top:4px; font-size:18px; font-weight:600;
     letter-spacing:-0.02em; font-variant-numeric: tabular-nums;
@@ -491,6 +509,13 @@ try {
 </div>
 
 <div class="section" id="archiveSection">
+  <div class="archive-search" id="archiveSearchWrap" hidden>
+    <input type="search" id="archiveSearch" placeholder="Search a customer or vehicle"
+      autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Search history"
+      oninput="onArchiveSearchInput()">
+    <button type="button" class="archive-search-clear" id="archiveSearchClear" hidden
+      onclick="clearArchiveSearch()" aria-label="Clear search">×</button>
+  </div>
   <div id="archiveList"></div>
   <div class="hint">Tap a job to open it and edit. To delete a job, use ⋯ then Select job.</div>
 </div>
@@ -2005,6 +2030,61 @@ function onReportClick(e) {
 // the jobs each time rather than stored, so they can never drift.
 let summaryWeekOffset = 0;
 
+// Searching History looks across every week rather than the selected one —
+// "when did Mike last pay me" is the question a week view can't answer.
+let archiveQuery = '';
+
+function normalizedQuery() {
+  return archiveQuery.trim().toLowerCase();
+}
+
+// Every word has to appear somewhere in the job, so "mike civic" narrows
+// instead of widening. Phone digits ignore the formatting people type.
+function jobMatchesQuery(job, query) {
+  if (!query) return true;
+  const haystack = [
+    job.customer, job.vehicle, job.desc, job.notes, job.address,
+    (job.phone || '').replace(/\D/g, ''),
+    whoLabel(job.assignedTo)
+  ].filter(Boolean).join(' ').toLowerCase();
+  const digits = query.replace(/\D/g, '');
+  const words = query.split(/\s+/).filter(Boolean);
+  const textHit = words.every(w => haystack.includes(w));
+  const phoneHit = digits.length >= 3 && haystack.includes(digits);
+  return textHit || phoneHit;
+}
+
+function searchResults() {
+  const q = normalizedQuery();
+  if (!q) return [];
+  return data.archive.filter(j => jobMatchesQuery(j, q));
+}
+
+function onArchiveSearchInput() {
+  const input = document.getElementById('archiveSearch');
+  archiveQuery = input ? input.value : '';
+  const clear = document.getElementById('archiveSearchClear');
+  if (clear) clear.hidden = !archiveQuery;
+  renderArchive();
+}
+
+function clearArchiveSearch() {
+  const input = document.getElementById('archiveSearch');
+  if (input) input.value = '';
+  archiveQuery = '';
+  onArchiveSearchInput();
+  if (input) input.focus();
+}
+
+// The box only earns its space once there are jobs to search.
+function updateArchiveSearchChrome() {
+  const wrap = document.getElementById('archiveSearchWrap');
+  if (!wrap) return;
+  const show = data.archive.length > 0;
+  wrap.hidden = !show;
+  if (!show && archiveQuery) clearArchiveSearch();
+}
+
 // Shifts by whole calendar weeks so a DST change can't slide the boundary.
 function weekStartFor(offset) {
   const d = new Date(startOfWeek(Date.now()));
@@ -2041,6 +2121,7 @@ function weekSummaryHtml() {
   const isCurrent = weekStart === startOfWeek(Date.now());
   const canGoBack = weekStart > earliestWeekStart();
   const canGoForward = summaryWeekOffset < 0;
+  const q = normalizedQuery();
 
   // A week's money follows the week the work was finished, not the day the
   // customer handed it over. Paying a Friday job on Tuesday used to move the
@@ -2048,8 +2129,11 @@ function weekSummaryHtml() {
   // now the card, the total, and what's owed all describe the same jobs.
   // paidAt is still stored and still shown on the job, it just doesn't decide
   // which week the money belongs to.
-  const finished = data.archive.filter(j =>
-    j.completedAt && startOfWeek(j.completedAt) === weekStart);
+  // While searching, the totals describe the matches across all weeks instead,
+  // so the number at the top always describes the cards underneath it.
+  const finished = q
+    ? searchResults()
+    : data.archive.filter(j => j.completedAt && startOfWeek(j.completedAt) === weekStart);
 
   let collected = 0;
   let paidJobs = 0;
@@ -2077,16 +2161,22 @@ function weekSummaryHtml() {
     ? `<div class="week-owed">${esc(formatPrice(owed))} still owed on ${outstanding.length} job${outstanding.length === 1 ? '' : 's'}</div>`
     : '';
 
-  return `
-    <div class="week-summary">
-      <div class="week-head">
+  // While searching there is no single week to show, so the arrows step aside
+  // and the header names what was found instead.
+  const head = q
+    ? `<div class="week-range">${total} job${total === 1 ? '' : 's'} for “${esc(archiveQuery.trim())}”</div>`
+    : `<div class="week-head">
         <button class="week-nav" type="button" data-week="-1" aria-label="Previous week"${canGoBack ? '' : ' disabled'}>‹</button>
         <div class="week-range">${esc(weekRangeLabel(weekStart))}</div>
         <button class="week-nav" type="button" data-week="1" aria-label="Next week"${canGoForward ? '' : ' disabled'}>›</button>
-      </div>
+      </div>`;
+
+  return `
+    <div class="week-summary">
+      ${head}
       <div class="week-total">${esc(parts.join(' · '))}</div>
       ${owedLine}
-      ${isCurrent ? '' : '<button class="week-now" type="button" data-week="0">Back to this week</button>'}
+      ${isCurrent || q ? '' : '<button class="week-now" type="button" data-week="0">Back to this week</button>'}
     </div>`;
 }
 
@@ -2107,15 +2197,20 @@ function stepSummaryWeek(delta) {
 
 function renderArchive() {
   const list = document.getElementById('archiveList');
+  updateArchiveSearchChrome();
   const weekStart = weekStartFor(summaryWeekOffset);
+  const q = normalizedQuery();
   // The list follows the selected week so the number above it and the jobs
   // below it describe the same span of time. Both now key off completedAt:
   // a week's money belongs to the week the work was finished, even when the
-  // customer paid days later.
-  const visible = data.archive.filter(j => {
-    if (!j.completedAt) return summaryWeekOffset === 0;
-    return startOfWeek(j.completedAt) === weekStart;
-  });
+  // customer paid days later. A search ignores the week and spans them all,
+  // which is the whole point of searching.
+  const visible = q
+    ? searchResults()
+    : data.archive.filter(j => {
+      if (!j.completedAt) return summaryWeekOffset === 0;
+      return startOfWeek(j.completedAt) === weekStart;
+    });
 
   if (!data.archive.length) {
     // Still show the summary in case a job was finished before this app stored
@@ -2130,7 +2225,7 @@ function renderArchive() {
   if (!visible.length) {
     list.innerHTML = weekSummaryHtml() + `
       <div class="empty-state">
-        <p>Nothing finished this week.</p>
+        <p>${q ? 'No jobs match that search.' : 'Nothing finished this week.'}</p>
       </div>`;
     return;
   }
@@ -2138,8 +2233,10 @@ function renderArchive() {
   const groups = [];
   const sorted = visible.slice().sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
   sorted.forEach(job => {
+    // A search can reach back years, so its day headers carry the year.
     const label = job.completedAt
-      ? new Date(job.completedAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+      ? new Date(job.completedAt).toLocaleDateString('en-US',
+        q ? { month: 'short', day: 'numeric', year: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })
       : 'Recently';
     const last = groups[groups.length - 1];
     if (!last || last.label !== label) groups.push({ label, jobs: [job] });
@@ -2163,6 +2260,19 @@ function renderArchive() {
         </div>`;
     }).join('');
   }).join('');
+  // The list is rebuilt on every render, so the search box (which lives outside
+  // it) keeps its own value; only its clear button needs re-syncing here.
+  const clear = document.getElementById('archiveSearchClear');
+  const input = document.getElementById('archiveSearch');
+  if (clear && input) {
+    clear.hidden = !input.value;
+    // Re-rendering must not swallow the caret while someone is still typing.
+    if (document.activeElement === input) {
+      const at = input.selectionStart;
+      if (input.value !== archiveQuery) input.value = archiveQuery;
+      try { input.setSelectionRange(at, at); } catch (err) {}
+    }
+  }
 }
 
 function onArchiveClick(e) {
