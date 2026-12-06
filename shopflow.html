@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
-<meta name="shopflow-build" content="2026-12-06.4">
-<meta name="shopflow-version" content="v2.7">
+<meta name="shopflow-build" content="2026-12-06.5">
+<meta name="shopflow-version" content="v2.8">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -84,6 +84,19 @@ try {
     font-size:17px; font-weight:600; letter-spacing:-0.03em; line-height:1;
   }
   .logo img { width:22px; height:22px; border-radius:6px; }
+  /* A Santa hat perched on the logo, December only. Decorative: it sits on a
+     wrapper around the icon so the wordmark never shifts, and it is hidden
+     from the accessibility tree. The reds are literal, not theme colours, so
+     the hat can't turn into something odd in light mode. */
+  .logo-mark { position: relative; display:flex; flex-shrink:0; }
+  .xmas-hat {
+    display: none;
+    position: absolute; top: -7px; right: -5px;
+    width: 17px; height: 15px;
+    pointer-events: none;
+    transform: rotate(14deg);
+  }
+  html.xmas .xmas-hat { display: block; }
   .header-right { display:flex; align-items:center; gap:8px; position:relative; }
   .text-btn {
     background: var(--accent); border:none; color:#1a1406;
@@ -487,7 +500,21 @@ try {
 
 <div class="header">
   <div class="header-top">
-    <div class="logo"><img src="shopflow-icon.png" alt="">ShopFlow</div>
+    <div class="logo">
+      <span class="logo-mark">
+        <img src="shopflow-icon.png" alt="">
+        <svg class="xmas-hat" viewBox="0 0 34 30" aria-hidden="true" focusable="false">
+          <!-- brim -->
+          <rect x="1" y="19" width="31" height="8" rx="4" fill="#f6f3ee"/>
+          <!-- cone, curved so it flops to the right -->
+          <path d="M5 21 C8 9 20 2 29 4 C26 9 24 15 29 21 Z" fill="#c0392b"/>
+          <path d="M5 21 C8 9 20 2 29 4 C27 7 26 10 25 13 C19 16 11 18 5 21 Z" fill="#d64a3a"/>
+          <!-- pom -->
+          <circle cx="29" cy="5" r="4.2" fill="#f6f3ee"/>
+        </svg>
+      </span>
+      ShopFlow
+    </div>
     <div class="header-right">
       <div class="sync-pill" id="syncPill" hidden>On phone</div>
       <button class="text-btn" id="newJobBtn" type="button" onclick="openModal()">+ Job</button>
@@ -733,8 +760,19 @@ function init() {
   document.getElementById('jobReport').addEventListener('click', onReportClick);
   document.getElementById('toastAction').addEventListener('click', runToastAction);
   try { localStorage.removeItem('shopflow_maps_key'); } catch (e) {}
+  applySeasonalTheme();
   bindAddressSuggestions();
   watchAuth();
+}
+
+// A Santa hat on the logo for December. It lives in a class so it disappears
+// by itself in January rather than waiting for someone to remember to remove
+// it. Checking the local date is enough for two phones in one timezone.
+function applySeasonalTheme() {
+  const now = new Date();
+  const month = now.getMonth(); // 0 = January, 11 = December
+  const festive = month === 11 || (month === 0 && now.getDate() === 1);
+  document.documentElement.classList.toggle('xmas', festive);
 }
 
 // Sync follows the sign-in state. Firebase restores the session from storage,
