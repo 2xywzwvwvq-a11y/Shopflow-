@@ -67,5 +67,12 @@ deploy exists; the `shopflow-version` number is what people read.
 
 ### Hello-world checks
 
-- **ShopFlow:** create a job with address/when/who (Antonio or Anthony)/price; day grouping and the price ladder need a look; Complete → History with Undo; Restore without duplicating; mark paid from the report and watch the weekly total on History change.
-- **TradePro:** BUY market order (click a quote row to set symbol, set qty, Place Buy Order); confirm position + funds change.
+**ShopFlow** — the five that catch real breakage fastest:
+
+1. **Add + complete:** + Job with who/price → open it → Complete → it moves to History, Undo puts it back.
+2. **Backfill:** + Job → More → set *Already finished?* → Save. It must land in History under that day, **not** on the board. Repeat with *Paid on* filled and check the week reads "1 of 1 paid".
+3. **Correct a date:** open a History job → Edit → change *Finished on* → Save. It moves to the week that date belongs to; totals follow.
+4. **Search:** type a name on History. Header says "N jobs for …", the total matches the cards shown, and it reaches jobs from months back. Clear returns the week view.
+5. **Sheets don't misbehave:** with a job card open, the list behind must not scroll. Type in Edit, tap the backdrop → "Throw away your changes?" → Cancel keeps your typing.
+
+**TradePro:** BUY market order (click a quote row to set symbol, set qty, Place Buy Order); confirm position + funds change.
