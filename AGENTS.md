@@ -62,6 +62,7 @@ add the row here so the numbering stays honest.
 | v2.6 | A History job's finished date can be corrected, and it moves to the right week |
 | v2.7 | "Paid on" on New Job adds backfilled work as already collected, in one save |
 | v2.8 | A Santa hat appears on the logo each December, and takes itself off in January |
+| v2.9 | Home-screen icon redrawn from the header logo, so the app and the phone icon finally match |
 
 `<meta name="shopflow-build">` stays as a date stamp. It decides whether a newer
 deploy exists; the `shopflow-version` number is what people read.
