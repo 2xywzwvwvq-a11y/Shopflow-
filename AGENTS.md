@@ -63,6 +63,7 @@ add the row here so the numbering stays honest.
 | v2.7 | "Paid on" on New Job adds backfilled work as already collected, in one save |
 | v2.8 | A Santa hat appears on the logo each December, and takes itself off in January |
 | v2.9 | Home-screen icon redrawn from the header logo, so the app and the phone icon finally match |
+| v2.10 | Long names and pasted links wrap inside a card instead of running over the price; Price is typed so any amount works; Select job moves Restore, Cancel and Delete to a bar at the bottom |
 
 `<meta name="shopflow-build">` stays as a date stamp. It decides whether a newer
 deploy exists; the `shopflow-version` number is what people read.

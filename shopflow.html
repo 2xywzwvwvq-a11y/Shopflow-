@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ShopFlow">
-<meta name="shopflow-build" content="2026-12-06.6">
-<meta name="shopflow-version" content="v2.9">
+<meta name="shopflow-build" content="2026-12-08.1">
+<meta name="shopflow-version" content="v2.10">
 <meta name="theme-color" content="#12110f">
 <title>ShopFlow - Mobile Job Board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -41,6 +41,7 @@ try {
     --overlay: rgba(0, 0, 0, 0.62);
     --tabbar-h: 56px;
     --page-w: 480px;
+    --select-bar-h: 64px;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     color-scheme: dark;
@@ -114,9 +115,6 @@ try {
   }
   .text-btn:active { transform: scale(0.98); opacity:0.9; }
   .text-btn[hidden] { display:none !important; }
-  .text-btn-ghost {
-    background: transparent; color: var(--text); border: 1px solid var(--border);
-  }
   .text-btn-danger {
     background: transparent; color: var(--urgent); border: 1px solid var(--border);
   }
@@ -143,8 +141,6 @@ try {
   .header-menu button + button { border-top: 1px solid var(--border); }
   .header-menu button[hidden] + button { border-top: none; }
   .header-menu button:active { background: var(--surface-2); }
-  .header-menu button.menu-danger { color: var(--urgent); }
-  .header-menu button.menu-danger:disabled { opacity: 0.4; }
   .section { display:none; padding: 16px; animation: fadeIn 0.18s ease; }
   .section.active { display:block; max-width: var(--page-w); margin: 0 auto; }
   @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
@@ -204,6 +200,13 @@ try {
     background: var(--surface-2);
     font-size:14px; color: var(--text-dim); line-height:1.45; margin:12px 0 10px;
   }
+  /* Everything here is typed by hand, and a pasted URL or a name with no
+     spaces is one long word to the browser. Without this the text paints over
+     the price and widens the page instead of wrapping. */
+  .card-identity, .card-sub, .card-where, .card-job, .card-notes,
+  .report-title > span:first-child, .week-range {
+    overflow-wrap: anywhere;
+  }
   .job-report .card-when { margin-top:0; }
   .job-report .card-job { margin-top:12px; }
 
@@ -214,8 +217,14 @@ try {
     text-decoration:none; color: inherit;
   }
   .btn-primary { background: var(--accent); color:#1a1406; }
+  /* display:flex above would otherwise beat the browser's default
+     [hidden] { display:none }, leaving a hidden button on screen and
+     still taking up its share of the bar. */
+  .btn[hidden] { display:none !important; }
   .btn-ghost { background: transparent; color: var(--text); border:1px solid var(--border); }
   .btn-danger { background: transparent; color: var(--urgent); border:1px solid var(--border); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .btn:disabled:active { transform: none; opacity: 0.4; }
   .btn:active { transform: scale(0.98); opacity:0.9; }
   .btn-sm { min-height:42px; padding:10px 12px; flex:0 0 auto; font-size:13px; font-weight:600; }
 
@@ -245,6 +254,37 @@ try {
   }
   .tabbar-btn.active { color: var(--text); font-weight:600; }
 
+  /* Select mode puts its actions at the bottom, next to where a thumb already
+     is, instead of crowding four controls into the header. On a 320px phone
+     that header could not hold the logo, sync pill, Cancel, Restore and the
+     dots together; the dots landed 60-81px off screen and Delete was
+     unreachable. The bar replaces the tabbar for as long as selecting lasts. */
+  .select-bar {
+    position:fixed; left:50%; bottom:0; z-index:185;
+    width:100%; max-width: var(--page-w);
+    transform: translateX(-50%);
+    display:none;
+    align-items:center; gap:10px;
+    padding: 10px 16px calc(10px + var(--safe-bottom));
+    min-height: calc(var(--select-bar-h) + var(--safe-bottom));
+    background: var(--tabbar-bg);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border);
+  }
+  body.selecting-jobs .select-bar { display:flex; }
+  body.selecting-jobs .tabbar { display:none; }
+  body.selecting-jobs .hint { display:none; }
+  body.selecting-jobs { padding-bottom: calc(var(--select-bar-h) + var(--safe-bottom) + 12px); }
+  .select-count {
+    flex:1; min-width:0; text-align:right;
+    font-size:14px; font-weight:600; color: var(--text-dim);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .select-count[hidden] { display:none !important; }
+  .select-bar .btn {
+    flex:1; min-width:0; min-height:44px; padding: 10px 12px;
+  }
+
   .modal-overlay {
     position:fixed; inset:0; background: var(--overlay);
     z-index:300;
@@ -268,13 +308,13 @@ try {
   .report-title > span:first-child { min-width:0; }
   .form-group { margin-bottom:14px; }
   .form-label { display:block; font-size:12px; font-weight:500; color:var(--text-dim); margin-bottom:6px; }
-  .form-input, .form-select, .form-textarea {
+  .form-input, .form-textarea {
     width:100%; padding:13px 14px; border-radius:10px; min-height:48px;
     background: var(--surface-2); border:1px solid var(--border);
     color: var(--text); font-size:16px; font-family:inherit; font-weight:500;
     outline:none;
   }
-  .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--accent); }
+  .form-input:focus, .form-textarea:focus { border-color: var(--accent); }
   .address-suggestions {
     margin-top: 4px;
     background: var(--surface);
@@ -301,15 +341,6 @@ try {
   .address-suggestion:first-child { border-top: none; }
   .address-suggestion:hover, .address-suggestion:focus, .address-suggestion.active {
     background: var(--surface-2);
-  }
-  .form-select {
-    appearance: none;
-    -webkit-appearance: none;
-    padding-right: 40px;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%239a958a' d='M1.2 1.4L6 6.2l4.8-4.8 1.2 1.2L6 8.6 0 2.6z'/></svg>");
-    background-repeat: no-repeat;
-    background-position: right 14px center;
-    background-size: 12px 8px;
   }
   .form-textarea { min-height:88px; resize:vertical; }
   .form-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
@@ -467,6 +498,7 @@ try {
     display:flex; align-items:center;
     background: none; color: var(--text-dim); border: none;
   }
+  .sync-pill[hidden] { display:none !important; }
   .sync-pill.live { color: var(--success); }
   .sync-pill.err { color: var(--urgent); }
   .settings-block { margin-top: 16px; }
@@ -513,14 +545,12 @@ try {
     <div class="header-right">
       <div class="sync-pill" id="syncPill" hidden>On phone</div>
       <button class="text-btn" id="newJobBtn" type="button" onclick="openModal()">+ Job</button>
-      <button class="text-btn text-btn-ghost" id="selectCancelBtn" type="button" hidden onclick="exitSelectJobs()">Cancel</button>
-      <button class="text-btn" id="selectRestoreBtn" type="button" hidden disabled onclick="restoreSelectedJobs()">Restore</button>
+      <span class="select-count" id="selectCount" hidden>0 selected</span>
       <button class="icon-btn" id="moreBtn" type="button" onclick="toggleHeaderMenu(event)" title="More" aria-label="More">⋯</button>
       <div class="header-menu" id="headerMenu">
         <button type="button" id="menuSelectBtn" onclick="startSelectJobs()">Select job</button>
         <button type="button" id="menuSettingsBtn" onclick="openSettings()">Settings</button>
         <button type="button" id="menuShareBtn" onclick="shareBoard()">Share today's board</button>
-        <button type="button" class="menu-danger" id="menuDeleteBtn" hidden disabled onclick="deleteSelectedJobs()">Delete</button>
       </div>
     </div>
   </div>
@@ -546,6 +576,12 @@ try {
   <button type="button" class="tabbar-btn active" data-tab="jobs" onclick="switchTab('jobs')">Jobs</button>
   <button type="button" class="tabbar-btn" data-tab="archive" onclick="switchTab('archive')">History</button>
 </nav>
+
+<div class="select-bar" id="selectBar" role="region" aria-label="Selected jobs">
+  <button class="btn btn-ghost" type="button" id="selectBarRestore" hidden onclick="restoreSelectedJobs()">Restore</button>
+  <button class="btn btn-ghost" type="button" id="selectBarCancel" onclick="exitSelectJobs()">Cancel</button>
+  <button class="btn btn-danger" type="button" id="selectBarDelete" onclick="deleteSelectedJobs()">Delete</button>
+</div>
 
 <div class="modal-overlay" id="modalOverlay" onclick="backdropTap(event, requestCloseModal)">
   <div class="modal">
@@ -587,7 +623,8 @@ try {
       </div>
       <div class="form-group">
         <label class="form-label" for="jobPrice">Price</label>
-        <select class="form-select" id="jobPrice"></select>
+        <input type="text" class="form-input" id="jobPrice" placeholder="120"
+          inputmode="decimal" autocomplete="off">
       </div>
       <button type="button" class="more-toggle" id="moreToggle" onclick="toggleFormMore()">More</button>
       <div class="form-more" id="formMore">
@@ -851,24 +888,13 @@ function formatPrice(value) {
   return n % 1 === 0 ? '$' + n : '$' + n.toFixed(2);
 }
 
-function priceLadder() {
-  const amounts = [];
-  for (let n = 10; n <= 5000; n += 10) amounts.push(n);
-  return amounts;
-}
-
-function paintPriceSelect(selected) {
-  const sel = document.getElementById('jobPrice');
-  const wanted = parsePrice(selected);
-  const amounts = priceLadder();
-  if (wanted != null && !amounts.some(n => n === wanted)) {
-    amounts.push(wanted);
-    amounts.sort((a, b) => a - b);
-  }
-  sel.innerHTML = '<option value="">—</option>' + amounts.map(n =>
-    '<option value="' + n + '">' + formatPrice(n) + '</option>'
-  ).join('');
-  sel.value = wanted == null ? '' : String(wanted);
+// A typed price, not a list. The old picker only offered multiples of ten
+// between 10 and 5000, so $85 or $125 could not be entered at all.
+function paintPriceField(value) {
+  const input = document.getElementById('jobPrice');
+  if (!input) return;
+  const wanted = parsePrice(value);
+  input.value = wanted == null ? '' : String(wanted);
 }
 
 function normalizeJob(job) {
@@ -1350,29 +1376,32 @@ function updateSelectChrome() {
   const on = selectingJobs;
   document.body.classList.toggle('selecting-jobs', on);
   const newJobBtn = document.getElementById('newJobBtn');
-  const cancelBtn = document.getElementById('selectCancelBtn');
-  const restoreBtn = document.getElementById('selectRestoreBtn');
+  const moreBtn = document.getElementById('moreBtn');
   const menuSelectBtn = document.getElementById('menuSelectBtn');
   const menuSettingsBtn = document.getElementById('menuSettingsBtn');
   const menuShareBtn = document.getElementById('menuShareBtn');
-  const menuDeleteBtn = document.getElementById('menuDeleteBtn');
-  const nonePicked = selectedJobIds.size === 0;
+  const count = document.getElementById('selectCount');
+  const barRestore = document.getElementById('selectBarRestore');
+  const barDelete = document.getElementById('selectBarDelete');
+  const picked = selectedJobIds.size;
   if (newJobBtn) newJobBtn.hidden = on || currentTab !== 'jobs';
-  // The dots stay put while selecting so Delete has somewhere to live.
-  if (cancelBtn) cancelBtn.hidden = !on;
-  if (restoreBtn) {
-    restoreBtn.hidden = !on || currentTab !== 'archive';
-    restoreBtn.disabled = nonePicked;
-  }
-  // Select mode swaps the menu down to just Delete, so removing a job is a
-  // deliberate second step instead of a button sitting next to Restore.
+  // Every Select-mode action lives in the bottom bar, so the dots step aside
+  // rather than holding one lonely Delete that doesn't fit on a small phone.
+  if (moreBtn) moreBtn.hidden = on;
   if (menuSelectBtn) menuSelectBtn.hidden = on;
   if (menuSettingsBtn) menuSettingsBtn.hidden = on;
   if (menuShareBtn) menuShareBtn.hidden = on;
-  if (menuDeleteBtn) {
-    menuDeleteBtn.hidden = !on;
-    menuDeleteBtn.disabled = false;
+  if (count) {
+    count.hidden = !on;
+    const noun = picked === 1 ? 'job' : 'jobs';
+    count.textContent = picked === 0 ? 'Select a job' : picked + ' ' + noun + ' selected';
   }
+  // Restore only exists where there is History to restore back to.
+  if (barRestore) {
+    barRestore.hidden = currentTab !== 'archive';
+    barRestore.disabled = picked === 0;
+  }
+  if (barDelete) barDelete.disabled = picked === 0;
   if (on) closeHeaderMenu();
 }
 
@@ -2353,7 +2382,7 @@ function openModal(editId = null, fromArchive = false) {
   formWho = [];
   paintFormWho();
   toggleFormMore(false);
-  paintPriceSelect(null);
+  paintPriceField(null);
 
   if (editId) {
     // A History job edits in place; it must not jump back onto the board.
@@ -2367,7 +2396,7 @@ function openModal(editId = null, fromArchive = false) {
     document.getElementById('jobWhen').value = job.when || '';
     document.getElementById('jobDesc').value = job.desc;
     document.getElementById('jobNotes').value = job.notes || '';
-    paintPriceSelect(job.price);
+    paintPriceField(job.price);
     document.getElementById('jobUrgent').checked = job.priority === 'urgent';
     // Only jobs already marked paid can have their pay date changed, and it
     // opens on the real date so the common case needs no touching.
@@ -2507,6 +2536,15 @@ function saveJob(e) {
   const list = editingFromArchive ? data.archive : data.jobs;
   const existing = editingId ? list.find(j => j.id === editingId) : null;
   const priority = document.getElementById('jobUrgent').checked ? 'urgent' : 'normal';
+
+  // The price is typed now, so junk would save as "no price" — the same as a
+  // blank field. Say so rather than quietly dropping the number.
+  const priceField = document.getElementById('jobPrice');
+  if (priceField && priceField.value.trim() && parsePrice(priceField.value) == null) {
+    showToast('Enter a price like 120, or leave it blank');
+    priceField.focus();
+    return;
+  }
 
   // Backfilling a job done months ago: the date given is when the work
   // finished, so it files into that week straight away instead of landing in

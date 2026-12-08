@@ -2,8 +2,8 @@
 // revalidate, so a deploy lands one app-open later. Bump only when a change
 // must appear on the next open: activate() then drops the old copies instead
 // of serving them once more.
-const SHELL_CACHE = 'shopflow-shell-v8';
-const RUNTIME_CACHE = 'shopflow-runtime-v8';
+const SHELL_CACHE = 'shopflow-shell-v9';
+const RUNTIME_CACHE = 'shopflow-runtime-v9';
 const KEEP = [SHELL_CACHE, RUNTIME_CACHE];
 
 const SHELL = [
